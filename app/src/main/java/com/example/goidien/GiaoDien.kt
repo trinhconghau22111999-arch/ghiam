@@ -2,6 +2,8 @@ package com.example.goidien
 
 import android.app.Activity
 import android.content.Context
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 
@@ -43,6 +45,15 @@ var Context.trangGoi: Int
 /** Chọn « Hệ thống »: app không hiện giao diện gọi nữa, tắt hẳn 3 mẫu. */
 val Context.giaoDienHeThong: Boolean
     get() = trangGoi == CAC_TRANG_GOI.lastIndex
+
+/** Chế độ Hệ thống: tắt dịch vụ gọi và màn hình gọi của app để máy dùng giao diện gọi của hệ thống; các chế độ khác thì bật lại. */
+fun Context.apDungGiaoDienHeThong() {
+    val trangThai = if (giaoDienHeThong) PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    listOf(CuocGoiService::class.java, GoiActivity::class.java).forEach { lop ->
+        packageManager.setComponentEnabledSetting(ComponentName(this, lop), trangThai, PackageManager.DONT_KILL_APP)
+    }
+}
 
 /** Mã để màn hình đang mở biết giao diện đã đổi. */
 fun Context.maGiaoDien() = mauDaChon * 2 + if (nenTrang) 1 else 0

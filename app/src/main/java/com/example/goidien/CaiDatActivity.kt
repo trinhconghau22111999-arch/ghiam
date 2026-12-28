@@ -329,6 +329,7 @@ class CaiDatActivity : Activity() {
             .setTitle("Trang gọi")
             .setSingleChoiceItems(CAC_TRANG_GOI.toTypedArray(), trangGoi) { hop, i ->
                 trangGoi = i
+                apDungGiaoDienHeThong()
                 hop.dismiss()
                 if (i == CAC_TRANG_GOI.lastIndex) hoiDatLaiDienThoai() else recreate()
             }
