@@ -87,7 +87,18 @@ class CaiDatActivity : Activity() {
             recreate()
         }, khoang())
         goc.addView(nut("Đổi màu: ${CAC_MAU[mauDaChon].ten}") { chonMau() }, khoang())
-        goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
+        // Ô tích: tích = dùng giao diện gọi của app (Mẫu 1); bỏ tích = dùng giao diện gọi của hệ thống
+        val oTichGoi = android.widget.CheckBox(this).apply {
+            text = "Dùng giao diện gọi của app"
+            textSize = 18f
+            setTextColor(CHU)
+            isChecked = trangGoi != CAC_TRANG_GOI.lastIndex
+            setOnCheckedChangeListener { _, bat ->
+                trangGoi = if (bat) 0 else CAC_TRANG_GOI.lastIndex
+                if (bat) recreate() else hoiDatLaiDienThoai()
+            }
+        }
+        goc.addView(oTichGoi, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
         // Bút: ẩn hoặc hiện cả khối "Xuống app" bên dưới
         val khoiXuongApp = mutableListOf<android.view.View>()
         val penXuongApp = android.widget.ImageButton(this).apply {
