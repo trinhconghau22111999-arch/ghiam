@@ -43,6 +43,15 @@ class CuocGoiService : InCallService() {
 
     /** Chỉ hiện thanh nổi khi đang có cuộc gọi mà không đứng ở trang gọi. */
     fun veThanh() {
+        // Lỗi ở thanh nổi không được làm sập cả app lúc đang gọi
+        try {
+            veThanhChinh()
+        } catch (e: Exception) {
+            android.util.Log.e("CuocGoiService", "lỗi thanh nổi", e)
+        }
+    }
+
+    private fun veThanhChinh() {
         val call = cuocGoi
         if (giaoDienHeThong || call == null || trangGoiDangMo || call.state == Call.STATE_RINGING ||
             call.state == Call.STATE_DISCONNECTING || call.state == Call.STATE_DISCONNECTED
