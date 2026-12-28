@@ -88,6 +88,7 @@ class CaiDatActivity : Activity() {
         }, khoang())
         goc.addView(nut("Đổi màu: ${CAC_MAU[mauDaChon].ten}") { chonMau() }, khoang())
         goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
+        goc.addView(nut("Đặt làm ứng dụng gọi mặc định") { datLamUngDungGoi() }, khoang())
         // Bút: ẩn hoặc hiện cả khối "Xuống app" bên dưới
         val khoiXuongApp = mutableListOf<android.view.View>()
         val penXuongApp = android.widget.ImageButton(this).apply {
@@ -322,6 +323,19 @@ class CaiDatActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    /** Mở hộp thoại hệ thống để đặt Ghiam làm ứng dụng Điện thoại mặc định (người dùng tự xác nhận). */
+    private fun datLamUngDungGoi() {
+        val rm = getSystemService(android.app.role.RoleManager::class.java)
+        val vai = android.app.role.RoleManager.ROLE_DIALER
+        when {
+            rm == null || !rm.isRoleAvailable(vai) ->
+                android.widget.Toast.makeText(this, "Máy này không hỗ trợ đặt ứng dụng gọi", android.widget.Toast.LENGTH_LONG).show()
+            rm.isRoleHeld(vai) ->
+                android.widget.Toast.makeText(this, "Ghiam đang là ứng dụng gọi mặc định", android.widget.Toast.LENGTH_LONG).show()
+            else -> startActivity(rm.createRequestRoleIntent(vai))
+        }
     }
 
     private fun chonTrangGoi() {
