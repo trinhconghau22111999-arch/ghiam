@@ -84,6 +84,12 @@ class CuocGoiService : InCallService() {
             }
         }
         call.registerCallback(theoDoi)
+        // Chế độ Hệ thống: quay số xong 1 giây thì tắt hẳn app
+        if (call.details.callDirection == Call.Details.DIRECTION_OUTGOING && giaoDienHeThong) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }, 1000L)
+        }
         if (!giaoDienHeThong) {
             GoiLai.themCuoc(call)
             GoiLai2.themCuoc(call)
