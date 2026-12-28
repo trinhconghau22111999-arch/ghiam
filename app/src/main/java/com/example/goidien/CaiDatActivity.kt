@@ -24,7 +24,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-private const val KHO = "trinhconghau22111999-arch/GHN_full"
+private const val KHO = "trinhconghau22111999-arch/ghiam"
 private const val TRANG_TAI = "https://github.com/$KHO/releases/latest"
 private const val LINK_APK = "https://github.com/$KHO/releases/latest/download/xuongapp.apk"
 private const val VIEC_CAI = "com.example.goidien.KET_QUA_CAI"
