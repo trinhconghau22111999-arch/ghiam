@@ -7,7 +7,7 @@ import java.net.URL
 
 /** Kiểm tra và tải bản cập nhật từ GitHub Releases. */
 object Updater {
-    private const val REPO = "trinhconghau22111999-arch/GHN_full"
+    private const val REPO = "trinhconghau22111999-arch/ghiam"
 
     /** Link cố định: luôn trỏ tới xuongapp.apk của bản phát hành mới nhất. */
     const val APK_URL = "https://github.com/$REPO/releases/latest/download/xuongapp.apk"
