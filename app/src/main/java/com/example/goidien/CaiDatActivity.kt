@@ -325,16 +325,21 @@ class CaiDatActivity : Activity() {
             .show()
     }
 
-    /** Mở hộp thoại hệ thống để đặt Ghiam làm ứng dụng Điện thoại mặc định (người dùng tự xác nhận). */
+    /** Mở hộp thoại hệ thống để đặt Ghiam làm ứng dụng Điện thoại mặc định (người dùng tự xác nhận). Luôn báo kết quả. */
     private fun datLamUngDungGoi() {
-        val rm = getSystemService(android.app.role.RoleManager::class.java)
-        val vai = android.app.role.RoleManager.ROLE_DIALER
-        when {
-            rm == null || !rm.isRoleAvailable(vai) ->
-                android.widget.Toast.makeText(this, "Máy này không hỗ trợ đặt ứng dụng gọi", android.widget.Toast.LENGTH_LONG).show()
-            rm.isRoleHeld(vai) ->
-                android.widget.Toast.makeText(this, "Ghiam đang là ứng dụng gọi mặc định", android.widget.Toast.LENGTH_LONG).show()
-            else -> startActivity(rm.createRequestRoleIntent(vai))
+        fun thongBao(chu: String) = android.widget.Toast.makeText(this, chu, android.widget.Toast.LENGTH_LONG).show()
+        thongBao("Đang mở cài đặt ứng dụng gọi…")
+        try {
+            val rm = getSystemService(android.app.role.RoleManager::class.java)
+            val vai = android.app.role.RoleManager.ROLE_DIALER
+            when {
+                rm == null -> thongBao("Máy không có dịch vụ quản lý vai trò")
+                !rm.isRoleAvailable(vai) -> thongBao("Máy này không hỗ trợ đặt ứng dụng gọi")
+                rm.isRoleHeld(vai) -> thongBao("Ghiam đang là ứng dụng gọi mặc định")
+                else -> startActivity(rm.createRequestRoleIntent(vai))
+            }
+        } catch (e: Exception) {
+            thongBao("Không mở được: ${e.javaClass.simpleName} ${e.message ?: ""}")
         }
     }
 
