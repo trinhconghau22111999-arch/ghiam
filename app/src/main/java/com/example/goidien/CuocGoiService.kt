@@ -44,7 +44,7 @@ class CuocGoiService : InCallService() {
     /** Chỉ hiện thanh nổi khi đang có cuộc gọi mà không đứng ở trang gọi. */
     fun veThanh() {
         val call = cuocGoi
-        if (call == null || trangGoiDangMo || call.state == Call.STATE_RINGING ||
+        if (giaoDienHeThong || call == null || trangGoiDangMo || call.state == Call.STATE_RINGING ||
             call.state == Call.STATE_DISCONNECTING || call.state == Call.STATE_DISCONNECTED
         ) thanhNoi.an() else thanhNoi.hien(call)
     }
@@ -75,11 +75,13 @@ class CuocGoiService : InCallService() {
             }
         }
         call.registerCallback(theoDoi)
-        GoiLai.themCuoc(call)
-        GoiLai2.themCuoc(call)
-        GoiLai3.themCuoc(call)
+        if (!giaoDienHeThong) {
+            GoiLai.themCuoc(call)
+            GoiLai2.themCuoc(call)
+            GoiLai3.themCuoc(call)
+        }
         baoHieu()
-        startActivity(manHinh().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (!giaoDienHeThong) startActivity(manHinh().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         capNhat?.invoke()
     }
 

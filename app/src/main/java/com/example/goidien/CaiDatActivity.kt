@@ -330,8 +330,21 @@ class CaiDatActivity : Activity() {
             .setSingleChoiceItems(CAC_TRANG_GOI.toTypedArray(), trangGoi) { hop, i ->
                 trangGoi = i
                 hop.dismiss()
-                recreate()
+                if (i == CAC_TRANG_GOI.lastIndex) hoiDatLaiDienThoai() else recreate()
             }
+            .show()
+    }
+
+    /** Chọn « Hệ thống »: muốn máy dùng giao diện gọi của hệ thống thì phải đặt lại ứng dụng Điện thoại mặc định. */
+    private fun hoiDatLaiDienThoai() {
+        AlertDialog.Builder(this)
+            .setTitle("Giao diện gọi hệ thống")
+            .setMessage("Khi chọn mục này, app không hiện giao diện gọi nữa. Để máy dùng giao diện gọi của hệ thống, hãy đặt lại ứng dụng Điện thoại mặc định trong Cài đặt.")
+            .setPositiveButton("Mở cài đặt") { _, _ ->
+                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+            }
+            .setNegativeButton("Để sau", null)
+            .setOnDismissListener { recreate() }
             .show()
     }
 
