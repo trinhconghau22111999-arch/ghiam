@@ -24,7 +24,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
 
-private const val KHO = "trinhconghau22111999-arch/ghiam"
+private const val KHO = "trinhconghau22111999-arch/GHN_full"
 private const val TRANG_TAI = "https://github.com/$KHO/releases/latest"
 private const val LINK_APK = "https://github.com/$KHO/releases/latest/download/xuongapp.apk"
 private const val VIEC_CAI = "com.example.goidien.KET_QUA_CAI"
@@ -88,7 +88,6 @@ class CaiDatActivity : Activity() {
         }, khoang())
         goc.addView(nut("Đổi màu: ${CAC_MAU[mauDaChon].ten}") { chonMau() }, khoang())
         goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
-        goc.addView(nut("Đặt làm ứng dụng gọi mặc định") { datLamUngDungGoi() }, khoang())
         // Bút: ẩn hoặc hiện cả khối "Xuống app" bên dưới
         val khoiXuongApp = mutableListOf<android.view.View>()
         val penXuongApp = android.widget.ImageButton(this).apply {
@@ -325,30 +324,11 @@ class CaiDatActivity : Activity() {
             .show()
     }
 
-    /** Mở hộp thoại hệ thống để đặt Ghiam làm ứng dụng Điện thoại mặc định (người dùng tự xác nhận). Luôn báo kết quả. */
-    private fun datLamUngDungGoi() {
-        fun thongBao(chu: String) = android.widget.Toast.makeText(this, chu, android.widget.Toast.LENGTH_LONG).show()
-        thongBao("Đang mở cài đặt ứng dụng gọi…")
-        try {
-            val rm = getSystemService(android.app.role.RoleManager::class.java)
-            val vai = android.app.role.RoleManager.ROLE_DIALER
-            when {
-                rm == null -> thongBao("Máy không có dịch vụ quản lý vai trò")
-                !rm.isRoleAvailable(vai) -> thongBao("Máy này không hỗ trợ đặt ứng dụng gọi")
-                rm.isRoleHeld(vai) -> thongBao("Ghiam đang là ứng dụng gọi mặc định")
-                else -> startActivity(rm.createRequestRoleIntent(vai))
-            }
-        } catch (e: Exception) {
-            thongBao("Không mở được: ${e.javaClass.simpleName} ${e.message ?: ""}")
-        }
-    }
-
     private fun chonTrangGoi() {
         AlertDialog.Builder(this)
             .setTitle("Trang gọi")
             .setSingleChoiceItems(CAC_TRANG_GOI.toTypedArray(), trangGoi) { hop, i ->
                 trangGoi = i
-                apDungGiaoDienHeThong()
                 hop.dismiss()
                 if (i == CAC_TRANG_GOI.lastIndex) hoiDatLaiDienThoai() else recreate()
             }

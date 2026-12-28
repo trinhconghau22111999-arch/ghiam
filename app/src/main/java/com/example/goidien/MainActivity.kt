@@ -123,7 +123,6 @@ class MainActivity : Activity() {
         apGiaoDien()
         daDungMa = maGiaoDien()
         super.onCreate(savedInstanceState)
-        apDungGiaoDienHeThong()
         val goc = cot().apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             isFocusableInTouchMode = true // không tự mở bàn phím ở ô tìm kiếm
