@@ -1,0 +1,334 @@
+package com.example.goidien
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.format.DateUtils
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+
+/** Ghi chú bằng giọng nói cho từng số (vd: đọc lại địa chỉ nhà); mỗi số giữ được nhiều bản. */
+var Context.batGhiChu: Boolean
+    get() = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).getBoolean("bat_ghi_chu", false)
+    set(v) = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).edit().putBoolean("bat_ghi_chu", v).apply()
+
+fun khoaGhiChu(so: String): String {
+    val s = so.filter { it.isDigit() || it == '+' }
+    return if (s.startsWith("+84")) "0" + s.substring(3) else s
+}
+
+private fun Context.thuMucGhiChu() = File(filesDir, "ghi_chu")
+
+/** Bản đầu là "số.m4a" (giữ nguyên bản ghi cũ), các bản sau là "số_2.m4a", "số_3.m4a"... */
+private fun Context.dsGhiChu(so: String): List<Pair<Int, File>> {
+    val khoa = khoaGhiChu(so)
+    if (khoa.isEmpty()) return emptyList()
+    val mau = Regex(Regex.escape(khoa) + "(?:_(\\d+))?\\.m4a")
+    return thuMucGhiChu().listFiles().orEmpty().mapNotNull { f ->
+        mau.matchEntire(f.name)?.let { (it.groupValues[1].toIntOrNull() ?: 1) to f }
+    }.sortedBy { it.first }
+}
+
+private fun Context.tepMoi(so: String): File {
+    val stt = (dsGhiChu(so).lastOrNull()?.first ?: 0) + 1
+    val duoi = if (stt == 1) "" else "_$stt"
+    return File(thuMucGhiChu(), "${khoaGhiChu(so)}$duoi.m4a")
+}
+
+fun Context.coGhiChu(so: String) = dsGhiChu(so).isNotEmpty()
+
+fun Context.moGhiChu(so: String) {
+    if (khoaGhiChu(so).isEmpty()) return
+    startActivity(Intent(this, GhiChuActivity::class.java).putExtra("so", so))
+}
+
+/** Khung màu chủ đạo bo bốn góc quanh nút cây bút, để thấy rõ vùng bấm. */
+fun Context.khungNut() = android.graphics.drawable.GradientDrawable().apply {
+    setColor(Color.TRANSPARENT)
+    setStroke(dp(1), NEON)
+    cornerRadius = dp(12).toFloat()
+}
+
+/** Khung nhỏ: mỗi bản ghi một ô (chạm để nghe, "Xoá" bản đó), dấu "+" để ghi thêm; đang ghi thì có nút Lưu. */
+class GhiChuActivity : Activity() {
+    private lateinit var so: String
+    private lateinit var khung: TextView
+    private lateinit var nutLuu: Button
+    private lateinit var danhSach: LinearLayout
+    private lateinit var cuon: ScrollView
+    private lateinit var nutThem: TextView
+    private var oDangPhat: TextView? = null
+    private var chuCu: CharSequence = ""
+    private var may: MediaRecorder? = null
+    private var phat: MediaPlayer? = null
+    private var batDau = 0L
+    private val tay = Handler(Looper.getMainLooper())
+    private val tam by lazy { File(cacheDir, "ghi_chu_tam.m4a") }
+
+    private val dongHo = object : Runnable {
+        override fun run() {
+            if (may == null) return
+            val giay = (SystemClock.elapsedRealtime() - batDau) / 1000
+            khung.text = "● Đang ghi  ${DateUtils.formatElapsedTime(giay)}"
+            tay.postDelayed(this, 500)
+        }
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        so = intent.getStringExtra("so").orEmpty()
+        if (khoaGhiChu(so).isEmpty()) {
+            finish()
+            return
+        }
+        khung = chu("", 18f).apply {
+            gravity = Gravity.CENTER
+            setTextColor(CHU)
+            background = khungNeon(NEON, Color.TRANSPARENT, 14)
+            minHeight = dp(96)
+        }
+        nutLuu = nut("Lưu", NEON) { luu() }
+        danhSach = cot()
+        // Nhiều bản ghi thì vuốt để xem, khung không cao quá nửa màn hình
+        cuon = object : ScrollView(this) {
+            override fun onMeasure(rong: Int, cao: Int) {
+                val toiDa = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+                super.onMeasure(rong, View.MeasureSpec.makeMeasureSpec(toiDa, View.MeasureSpec.AT_MOST))
+            }
+        }
+        cuon.addView(danhSach)
+        nutThem = chu("+", 30f).apply {
+            gravity = Gravity.CENTER
+            setTextColor(NEON)
+            background = khungNeon(NEON, Color.TRANSPARENT, 14)
+            contentDescription = "Ghi thêm bản mới"
+            setOnClickListener { xinGhi() }
+        }
+        val goc = cot().apply {
+            setPadding(dp(16), dp(12), dp(16), dp(16))
+            val nutDong = chu("✕", 22f).apply {
+                setTextColor(CHU)
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+                contentDescription = "Đóng"
+                setOnClickListener {
+                    dungGhi() // đang ghi mà đóng thì bỏ bản đang ghi, các bản cũ còn nguyên
+                    finish()
+                }
+            }
+            addView(FrameLayout(this@GhiChuActivity).apply {
+                addView(chu("Ghi chú • $so", 16f).apply { setTextColor(NEON) },
+                    FrameLayout.LayoutParams(-1, -2, Gravity.CENTER).apply {
+                        leftMargin = dp(48)
+                        rightMargin = dp(48)
+                    })
+                addView(nutDong, FrameLayout.LayoutParams(dp(48), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
+            }, -1, -2)
+            addView(cuon, -1, -2)
+            addView(nutThem, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+            addView(khung, -1, -2)
+            addView(nutLuu, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        }
+        setContentView(goc)
+        window.setBackgroundDrawable(khungNeon(NEON, NEN_PHIM, 18))
+        window.setLayout(dp(300), WindowManager.LayoutParams.WRAP_CONTENT)
+
+        if (coGhiChu(so)) cheDoNghe() else xinGhi()
+    }
+
+    private fun cheDoNghe() {
+        khung.visibility = View.GONE
+        nutLuu.visibility = View.GONE
+        cuon.visibility = View.VISIBLE
+        nutThem.visibility = View.VISIBLE
+        setFinishOnTouchOutside(true)
+        veDanhSach()
+    }
+
+    private fun veDanhSach() {
+        danhSach.removeAllViews()
+        oDangPhat = null
+        dsGhiChu(so).forEachIndexed { i, (_, tep) ->
+            val ten = "Bản ghi ${i + 1}"
+            val chuO = chu("▶ $ten\nChạm để nghe", 17f).apply {
+                gravity = Gravity.CENTER
+                setTextColor(CHU)
+                minHeight = dp(76)
+                setPadding(dp(52), dp(8), dp(52), dp(8))
+                setOnClickListener { ngheHoacDung(this, tep) }
+            }
+            // Chữ "Xoá" nằm trong ô, góc trên bên trái
+            val xoa = chu("Xoá", 16f).apply {
+                setTextColor(DO)
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
+                contentDescription = "Xoá $ten"
+                setOnClickListener { hoiXoa(ten, tep) }
+            }
+            val o = FrameLayout(this).apply {
+                background = khungNeon(NEON, Color.TRANSPARENT, 14)
+                addView(chuO, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+                addView(xoa, FrameLayout.LayoutParams(dp(52), dp(40), Gravity.START or Gravity.TOP))
+            }
+            danhSach.addView(o, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
+    }
+
+    private fun hoiXoa(ten: String, tep: File) {
+        dungNghe()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Xoá ${ten.lowercase()}?")
+            .setMessage("$ten của $so sẽ bị xoá, không lấy lại được.")
+            .setPositiveButton("Xoá") { _, _ ->
+                bao(if (tep.delete()) "Đã xoá bản ghi" else "Không xoá được bản ghi")
+                if (coGhiChu(so)) veDanhSach() else finish()
+            }
+            .setNegativeButton("Không", null)
+            .show()
+    }
+
+    private fun xinGhi() {
+        dungNghe()
+        cuon.visibility = View.GONE
+        nutThem.visibility = View.GONE
+        khung.visibility = View.VISIBLE
+        nutLuu.visibility = View.GONE
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            khung.text = "Cần quyền Micrô để ghi âm"
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        } else {
+            ghi()
+        }
+    }
+
+    override fun onRequestPermissionsResult(ma: Int, quyen: Array<out String>, kq: IntArray) {
+        super.onRequestPermissionsResult(ma, quyen, kq)
+        if (kq.firstOrNull() == PackageManager.PERMISSION_GRANTED) ghi()
+        else {
+            bao("Chưa có quyền Micrô nên không ghi được")
+            thoiGhi()
+        }
+    }
+
+    private fun ghi() {
+        if (may != null) return
+        tam.delete()
+        @Suppress("DEPRECATION")
+        val m = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
+        try {
+            m.setAudioSource(MediaRecorder.AudioSource.MIC)
+            m.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            m.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            m.setAudioSamplingRate(44100)
+            m.setAudioEncodingBitRate(96000)
+            m.setOutputFile(tam.path)
+            m.prepare()
+            m.start()
+        } catch (_: Exception) {
+            m.release()
+            bao("Không ghi âm được (micrô đang bận?)")
+            thoiGhi()
+            return
+        }
+        may = m
+        batDau = SystemClock.elapsedRealtime()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setFinishOnTouchOutside(false) // lỡ chạm ra ngoài không mất bản đang ghi
+        nutLuu.visibility = View.VISIBLE
+        dongHo.run()
+    }
+
+    /** Dừng máy ghi; trả về true nếu tệp tạm dùng được. */
+    private fun dungGhi(): Boolean {
+        val m = may ?: return false
+        may = null
+        tay.removeCallbacks(dongHo)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        return try {
+            m.stop()
+            tam.length() > 0
+        } catch (_: Exception) {
+            false
+        } finally {
+            m.release()
+        }
+    }
+
+    /** Không ghi được: còn bản cũ thì quay lại danh sách, chưa có gì thì đóng. */
+    private fun thoiGhi() {
+        if (coGhiChu(so)) cheDoNghe() else finish()
+    }
+
+    private fun luu() {
+        if (!dungGhi()) {
+            bao("Bản ghi quá ngắn, chưa lưu")
+            thoiGhi()
+            return
+        }
+        val dich = tepMoi(so)
+        dich.parentFile?.mkdirs()
+        bao(if (tam.renameTo(dich)) "Đã lưu ghi chú" else "Không lưu được ghi chú")
+        thoiGhi()
+    }
+
+    private fun ngheHoacDung(o: TextView, tep: File) {
+        val dungLai = oDangPhat === o
+        dungNghe()
+        if (dungLai) return
+        val p = MediaPlayer()
+        try {
+            p.setDataSource(tep.path)
+            p.prepare()
+            p.setOnCompletionListener { dungNghe() }
+            p.start()
+        } catch (_: Exception) {
+            p.release()
+            bao("Không mở được bản ghi")
+            return
+        }
+        phat = p
+        oDangPhat = o
+        chuCu = o.text
+        o.text = "■ Đang phát (${DateUtils.formatElapsedTime(p.duration / 1000L)})\nChạm để dừng"
+    }
+
+    private fun dungNghe() {
+        phat?.release()
+        phat = null
+        oDangPhat?.text = chuCu
+        oDangPhat = null
+    }
+
+    override fun onStop() {
+        super.onStop()
+        dungNghe()
+        // Rời khung khi đang ghi: lưu thành bản mới, không đè bản nào
+        if (may != null) luu()
+    }
+
+    override fun onDestroy() {
+        dungGhi()
+        dungNghe()
+        super.onDestroy()
+    }
+
+    private fun bao(s: String) = Toast.makeText(applicationContext, s, Toast.LENGTH_SHORT).show()
+}

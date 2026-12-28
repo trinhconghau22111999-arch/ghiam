@@ -1,0 +1,115 @@
+package com.example.goidien
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.telecom.Call
+import android.telecom.DisconnectCause
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.widget.Toast
+
+var Context.goiBaCuoc3: Boolean
+    get() = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).getBoolean("goi_3_cuoc_3", false)
+    set(v) = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).edit().putBoolean("goi_3_cuoc_3", v).apply()
+
+/**
+ * [Bản 3] Gọi tối đa 2 cuộc thật, mỗi cuộc để đổ chuông 1 giây kể từ lúc cuộc gọi được xác nhận,
+ * cuộc trước kết thúc thì gọi lại ngay (sau 200 ms).
+ * Dừng ngay khi bên kia bắt máy, người dùng tự cúp, gặp lỗi mạng hoặc có cuộc gọi khác.
+ */
+@SuppressLint("StaticFieldLeak", "MissingPermission") // chỉ giữ applicationContext
+object GoiLai3 {
+    const val TONG = 2
+    private const val DO_CHUONG = 1_000L
+    private const val NGHI = 200L
+
+    var lan = 0
+        private set
+    var dangCho = false // đang nghỉ giữa hai cuộc
+        private set
+    val dangChay get() = lan > 0
+
+    private var so = ""
+    private var hienThi = ""
+    private var sim: PhoneAccountHandle? = null
+    private var app: Context? = null
+    private var cuoc: Call? = null
+    private var appTuCat = false
+    private val may = Handler(Looper.getMainLooper())
+
+    private val hetChuong = Runnable {
+        cuoc?.let {
+            appTuCat = true
+            it.disconnect()
+        }
+    }
+    private val goiTiep = Runnable {
+        dangCho = false
+        goi()
+    }
+
+    fun batDau(ctx: Context, soGoi: String, simGoi: PhoneAccountHandle?, hienThiGoi: String = soGoi) {
+        dung()
+        app = ctx.applicationContext
+        so = soGoi
+        hienThi = hienThiGoi
+        sim = simGoi
+        goi()
+    }
+
+    fun dung() {
+        may.removeCallbacks(hetChuong)
+        may.removeCallbacks(goiTiep)
+        lan = 0
+        dangCho = false
+        cuoc = null
+    }
+
+    private fun goi() {
+        val ctx = app ?: return
+        lan++
+        appTuCat = false
+        val tuyChon = Bundle()
+        sim?.let { tuyChon.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+        CuocGoiService.nhoSo(so, hienThi)
+        try {
+            ctx.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", so, null), tuyChon)
+        } catch (e: SecurityException) {
+            dung()
+        }
+    }
+
+    fun themCuoc(call: Call) {
+        if (!dangChay) return
+        val cuaMinh = cuoc == null && !dangCho && call.state != Call.STATE_RINGING &&
+            cungSo(call.details.handle?.schemeSpecificPart.orEmpty(), so)
+        if (!cuaMinh) return dung()
+        cuoc = call
+        // Đếm trọn từ lúc cuộc gọi được xác nhận (không trừ thời gian máy thiết lập cuộc gọi,
+        // vì thời gian đó dao động giữa các lần gọi và có thể khiến một cuộc bị ngắt quá sớm).
+        may.postDelayed(hetChuong, DO_CHUONG)
+    }
+
+    fun doiTrangThai(call: Call, state: Int) {
+        if (call == cuoc && state == Call.STATE_ACTIVE) dung() // đã bắt máy
+    }
+
+    fun boCuoc(call: Call) {
+        if (call != cuoc) return
+        may.removeCallbacks(hetChuong)
+        cuoc = null
+        val lyDo = call.details.disconnectCause.code
+        val tuCup = lyDo == DisconnectCause.LOCAL && !appTuCat
+        if (tuCup || lyDo == DisconnectCause.ERROR) return dung()
+        if (lan >= TONG) {
+            app?.let { Toast.makeText(it, "Đã gọi đủ $TONG cuộc, không ai bắt máy", Toast.LENGTH_LONG).show() }
+            return dung()
+        }
+        dangCho = true
+        may.postDelayed(goiTiep, NGHI)
+    }
+}

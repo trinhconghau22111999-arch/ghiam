@@ -1,0 +1,145 @@
+package com.quet.don
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * Lưu lại danh sách các mã QR/vạch đã quét được (nội dung + thời điểm).
+ *
+ * Không giới hạn số mục, nhưng mỗi mã chỉ được giữ tối đa 20 giờ. Dữ liệu ghi vào 1 file riêng
+ * (mỗi mã 1 dòng JSON).
+ */
+object ScanHistoryStore {
+
+    data class ScanEntry(val content: String, val timestampMs: Long)
+
+    private const val PREFS_NAME = "scan_history"
+    private const val KEY_LEGACY_ENTRIES_JSON = "entries_json" // bản cũ lưu trong SharedPreferences
+    private const val KEY_DUPLICATE_LIMIT = "duplicate_limit"
+    private const val HISTORY_FILE_NAME = "scan_history.jsonl"
+
+    private val lock = Any()
+
+    /** Số lần TỐI ĐA cho phép xuất liên tiếp CÙNG 1 nội dung mã trong 1 lượt quét
+     *  liên tục - quét sang mã KHÁC sẽ đếm lại từ đầu. Mặc định 2 lần. */
+    const val DEFAULT_DUPLICATE_LIMIT = 2
+    const val MIN_DUPLICATE_LIMIT = 1
+    const val MAX_DUPLICATE_LIMIT = 20
+
+    fun getDuplicateLimit(context: Context): Int =
+        prefs(context).getInt(KEY_DUPLICATE_LIMIT, DEFAULT_DUPLICATE_LIMIT)
+
+    fun setDuplicateLimit(context: Context, limit: Int) {
+        prefs(context).edit()
+            .putInt(KEY_DUPLICATE_LIMIT, limit.coerceIn(MIN_DUPLICATE_LIMIT, MAX_DUPLICATE_LIMIT))
+            .apply()
+    }
+
+    fun addEntry(context: Context, content: String) = synchronized(lock) {
+        migrateLegacyLocked(context)
+        val line = entryToJson(ScanEntry(content, System.currentTimeMillis())) + "\n"
+        try {
+            FileOutputStream(historyFile(context), true).use { it.write(line.toByteArray(Charsets.UTF_8)) }
+        } catch (ignored: Exception) {
+        }
+    }
+
+    /** Mới nhất đứng đầu. */
+    fun getEntries(context: Context): List<ScanEntry> = synchronized(lock) {
+        migrateLegacyLocked(context)
+        dropExpiredLocked(context)
+    }
+
+    /** Bỏ các mã quét quá 20 giờ và ghi lại file. Trả về các mã còn lại, mới nhất đứng đầu. */
+    private fun dropExpiredLocked(context: Context): List<ScanEntry> {
+        val all = readEntriesLocked(context)
+        val since = System.currentTimeMillis() - ScanDayListStore.KEEP_MS
+        val kept = all.filter { it.timestampMs >= since }
+        if (kept.size != all.size) {
+            try {
+                historyFile(context).writeText(kept.asReversed().joinToString("") { entryToJson(it) + "\n" }, Charsets.UTF_8)
+            } catch (ignored: Exception) {
+            }
+        }
+        return kept
+    }
+
+    private fun readEntriesLocked(context: Context): List<ScanEntry> {
+        val file = historyFile(context)
+        if (!file.exists()) return emptyList()
+        val result = ArrayList<ScanEntry>()
+        try {
+            file.forEachLine(Charsets.UTF_8) { line ->
+                if (line.isBlank()) return@forEachLine
+                try {
+                    val obj = JSONObject(line)
+                    result.add(ScanEntry(obj.getString("content"), obj.getLong("time")))
+                } catch (ignored: Exception) {
+                    // dòng hỏng (vd máy tắt đột ngột lúc đang ghi) - bỏ qua, không làm mất cả lịch sử
+                }
+            }
+        } catch (ignored: Exception) {
+        }
+        result.reverse()
+        return result
+    }
+
+    fun clearEntries(context: Context) = synchronized(lock) {
+        deleteAllLocked(context)
+        ScanDayListStore.clear(context) // xoá cả danh sách ở trang quét
+    }
+
+    private fun deleteAllLocked(context: Context) {
+        historyFile(context).delete()
+        prefs(context).edit().remove(KEY_LEGACY_ENTRIES_JSON).apply()
+    }
+
+    /** Chuyển lịch sử cũ (lưu trong SharedPreferences) sang file, 1 lần duy nhất. */
+    private fun migrateLegacyLocked(context: Context) {
+        val prefs = prefs(context)
+        val raw = prefs.getString(KEY_LEGACY_ENTRIES_JSON, null) ?: return
+        try {
+            val legacy = deserializeLegacy(raw) // mới nhất đứng đầu
+            val file = historyFile(context)
+            FileOutputStream(file, true).use { out ->
+                for (entry in legacy.asReversed()) { // file lưu cũ nhất trước
+                    out.write((entryToJson(entry) + "\n").toByteArray(Charsets.UTF_8))
+                }
+            }
+        } catch (ignored: Exception) {
+        }
+        prefs.edit().remove(KEY_LEGACY_ENTRIES_JSON).apply()
+    }
+
+    private fun historyFile(context: Context) = File(context.applicationContext.filesDir, HISTORY_FILE_NAME)
+
+    fun formatTimestamp(timestampMs: Long): String {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = timestampMs
+        val fmt = SimpleDateFormat("HH:mm dd/MM/yyyy", Locale.US)
+        return fmt.format(cal.time)
+    }
+
+    private fun entryToJson(entry: ScanEntry): String =
+        JSONObject().put("content", entry.content).put("time", entry.timestampMs).toString()
+
+    private fun deserializeLegacy(raw: String): List<ScanEntry> {
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                ScanEntry(obj.getString("content"), obj.getLong("time"))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+}
