@@ -470,7 +470,7 @@ class MainActivity : Activity() {
         nutLogChanSo.visibility = hien
         nutLog14s.visibility = hien
         // Nút VT chỉ hiện khi bản đồ đang bật và các nút 0s, 14s đang hiện
-        nutViTriAo.visibility = if (hienLogAo && batBanDo) View.VISIBLE else View.GONE
+        nutViTriAo.visibility = if (hienLogAo && batBanDo && edtSo.text.toString().trim().isNotEmpty()) View.VISIBLE else View.GONE
         capNhatNutViTriAo()
         datKieuNutLog(nutLogChanSo, goiBaCuoc2)
         datKieuNutLog(nutLog14s, goiBaCuoc3)
@@ -637,6 +637,8 @@ class MainActivity : Activity() {
         // Đang nhập số vẫn giữ 0s, 14s đúng chỗ (INVISIBLE giữ chỗ); tắt Log ảo thì GONE cho gọn
         val kieuAn = if (!dangNhap) View.VISIBLE else if (hienLogAo) View.INVISIBLE else View.GONE
         anKhiTraCuu.forEach { it.visibility = kieuAn }
+        // Nút VT chỉ hiện ở màn quay số (đang nhập số), không hiện ở danh sách Gần đây
+        if (::nutViTriAo.isInitialized) nutViTriAo.visibility = if (dangNhap && hienLogAo && batBanDo) View.VISIBLE else View.GONE
         vungTraCuu.visibility = if (dangNhap) View.VISIBLE else View.GONE
         val kq = if (dangNhap) danhBa.timTheoSo(so) else emptyList()
         boTraCuu.dat(kq, so)
