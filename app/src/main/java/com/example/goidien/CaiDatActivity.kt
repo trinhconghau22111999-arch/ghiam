@@ -341,7 +341,7 @@ class CaiDatActivity : Activity() {
     /** Bật một trong các chức năng xuống app (Gọi 3 cuộc, Log ảo Chặn số, Log ảo 14s, Chức năng ẩn) thì tự tích
      *  «Dùng giao diện gọi của app»; tắt hết thì trả lại trạng thái trước đó. */
     private fun dongBoGiaoDienGoi() {
-        val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("xuong_app", android.content.Context.MODE_PRIVATE)
         val coBatChucNang = goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || daMoKhoaAn
         val daTuTich = prefs.getBoolean("da_tu_tich_giao_dien", false)
         if (coBatChucNang && !daTuTich) {
