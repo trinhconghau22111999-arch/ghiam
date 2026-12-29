@@ -121,6 +121,7 @@ class MainActivity : Activity() {
     private lateinit var hangTieuDe: android.widget.LinearLayout
     private lateinit var nutLogChanSo: Button
     private lateinit var nutLog14s: Button
+    private lateinit var nutViTriAo: Button
     private lateinit var anKhiTraCuu: List<View> // tiêu đề, kính lúp, bánh răng: ẩn khi đang nhập số
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,6 +154,7 @@ class MainActivity : Activity() {
         }
         nutLogChanSo = nutLogAo("0s") { bamLogAo(2) }
         nutLog14s = nutLogAo("14s") { bamLogAo(3) }
+        nutViTriAo = nutLogAo("VT") { batTatViTriAo() }
         hangTieuDe = hang()
         goc.addView(hangTieuDe.apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -168,6 +170,7 @@ class MainActivity : Activity() {
             }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
             addView(nutLogChanSo, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
             addView(nutLog14s, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
+            addView(nutViTriAo, android.widget.LinearLayout.LayoutParams(dp(64), dp(40)).apply { marginEnd = dp(6) })
             addView(nutTim, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
             addView(banhRang, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
         }, -1, -2)
@@ -429,11 +432,46 @@ class MainActivity : Activity() {
         capNhatNutLogAo()
     }
 
+    /** Nút VT ở trang quay số: bật/tắt vị trí ảo, dùng điểm đã chọn lần cuối trong mục Vị trí ảo. */
+    private fun batTatViTriAo() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            android.widget.Toast.makeText(this, "Hãy cấp quyền vị trí trong mục Vị trí ảo trước", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (com.vitriso.app.VitriAoService.active) {
+            stopService(Intent(this, com.vitriso.app.VitriAoService::class.java))
+        } else {
+            val pr = getSharedPreferences("vitriao", MODE_PRIVATE)
+            val lat = pr.getString("lat", null)?.toDoubleOrNull()
+            val lng = pr.getString("lng", null)?.toDoubleOrNull()
+            if (lat == null || lng == null) {
+                android.widget.Toast.makeText(this, "Hãy mở Vị trí ảo và chọn điểm trước", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+            startForegroundService(
+                Intent(this, com.vitriso.app.VitriAoService::class.java)
+                    .putExtra("lat", lat)
+                    .putExtra("lng", lng)
+            )
+        }
+        nutViTriAo.postDelayed({ capNhatNutViTriAo() }, 300)
+    }
+
+    private fun capNhatNutViTriAo() {
+        if (!::nutViTriAo.isInitialized) return
+        val bat = com.vitriso.app.VitriAoService.active
+        nutViTriAo.text = if (bat) "VT Bật" else "VT Tắt"
+        nutViTriAo.setTextColor(if (bat) Color.rgb(211, 47, 47) else NEON)
+    }
+
     private fun capNhatNutLogAo() {
         if (!::nutLogChanSo.isInitialized) return
         val hien = if (hienLogAo) View.VISIBLE else View.GONE
         nutLogChanSo.visibility = hien
         nutLog14s.visibility = hien
+        // Nút VT chỉ hiện khi bản đồ đang bật và các nút 0s, 14s đang hiện
+        nutViTriAo.visibility = if (hienLogAo && batBanDo) View.VISIBLE else View.GONE
+        capNhatNutViTriAo()
         datKieuNutLog(nutLogChanSo, goiBaCuoc2)
         datKieuNutLog(nutLog14s, goiBaCuoc3)
     }
