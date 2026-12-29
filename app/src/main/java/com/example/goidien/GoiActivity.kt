@@ -81,6 +81,15 @@ class GoiActivity : Activity() {
     }
 
     private fun ve() {
+        // Lỗi khi vẽ lại màn gọi không được làm sập cả app lúc đang nghe máy
+        try {
+            veChinh()
+        } catch (e: Exception) {
+            android.util.Log.e("GoiActivity", "lỗi vẽ màn gọi", e)
+        }
+    }
+
+    private fun veChinh() {
         val call = CuocGoiService.cuocGoi?.takeIf {
             it.state != Call.STATE_DISCONNECTED && it.state != Call.STATE_DISCONNECTING
         }

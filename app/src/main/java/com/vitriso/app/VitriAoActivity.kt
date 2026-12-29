@@ -39,7 +39,7 @@ class VitriAoActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue =
-            "TroLyGHN/1.0 (+https://github.com/trinhconghau22111999-arch/ghiam)"
+            "TroLyGHN/1.0 (+https://github.com/trinhconghau22111999-arch/GHN_full)"
 
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         val luuLat = prefs.getString("lat", null)?.toDoubleOrNull()
@@ -229,7 +229,7 @@ class VitriAoActivity : AppCompatActivity() {
     private fun capNhatNut() {
         val bat = VitriAoService.active
         nutBatTat.text = if (bat) "Đang mở" else "Đang tắt"
-        nutBatTat.setBackgroundColor(if (bat) 0xFF2E7D32.toInt() else 0xFFD32F2F.toInt()) // ON xanh lá, OFF đỏ
+        nutBatTat.setBackgroundColor(if (bat) 0xFFD32F2F.toInt() else 0xFF2E7D32.toInt()) // ON đỏ, OFF xanh lá
         nutBatTat.setTextColor(0xFFFFFFFF.toInt())
     }
 
