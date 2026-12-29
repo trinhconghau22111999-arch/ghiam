@@ -123,6 +123,7 @@ class MainActivity : Activity() {
         apGiaoDien()
         daDungMa = maGiaoDien()
         super.onCreate(savedInstanceState)
+        saoLuuGhiAmHeThong()
         val goc = cot().apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             isFocusableInTouchMode = true // không tự mở bàn phím ở ô tìm kiếm
@@ -529,6 +530,7 @@ class MainActivity : Activity() {
             Manifest.permission.WRITE_CALL_LOG,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_PHONE_NUMBERS,
+            quyenAm(),
             Manifest.permission.WRITE_CONTACTS,
             Manifest.permission.READ_CONTACTS
         )
