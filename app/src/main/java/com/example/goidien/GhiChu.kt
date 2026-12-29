@@ -69,7 +69,7 @@ private fun soTrong(chuoi: String): Set<String> =
     mauDaySo.findAll(chuoi).map { it.value.takeLast(9) }.toSet()
 
 /** Một bản ghi cuộc gọi của máy, thuộc số [so]. */
-data class BanGhiCuocGoi(val id: Long, val so: String, val ten: String, val thoiGian: Long)
+data class BanGhiCuocGoi(val id: Long, val keys: Set<String>, val ten: String, val thoiGian: Long)
 
 /** Quét mọi bản ghi cuộc gọi của máy (các hãng lưu ở thư mục khác nhau): file nằm trong thư mục có "call" hoặc "record" và có số trong đường dẫn hoặc tên. */
 fun Context.quetBanGhiCuocGoi(): List<BanGhiCuocGoi> {
@@ -95,12 +95,51 @@ fun Context.quetBanGhiCuocGoi(): List<BanGhiCuocGoi> {
             val duong = c.getString(4).orEmpty()
             val thoiGian = if (taken > 0L) taken else modified
             if (thoiGian <= 0L) continue
-            for (so in soTrong(duong) + soTrong(ten)) {
-                ketQua.add(BanGhiCuocGoi(id, so, ten, thoiGian))
-            }
+            ketQua.add(BanGhiCuocGoi(id, soTrong(duong) + soTrong(ten), ten, thoiGian))
         }
     }
     return ketQua
+}
+
+/** Danh bạ: (số, tên) của mọi số điện thoại. */
+private fun Context.danhBa(): List<Pair<String, String>> {
+    val ds = mutableListOf<Pair<String, String>>()
+    contentResolver.query(
+        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+        arrayOf(
+            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+        ), null, null, null
+    )?.use { c ->
+        while (c.moveToNext()) {
+            val so = c.getString(0) ?: continue
+            ds.add(so to (c.getString(1) ?: ""))
+        }
+    }
+    return ds
+}
+
+/**
+ * Bản ghi thuộc đúng số này: có 9 số cuối trùng số đó; hoặc khi bản ghi không chứa số nào
+ * thì tên file phải chứa tên liên hệ duy nhất của số đó. Bản ghi có số của người khác thì không bao giờ được gán.
+ */
+fun Context.banGhiChoSo(
+    so: String,
+    rows: List<BanGhiCuocGoi> = quetBanGhiCuocGoi(),
+    dh: List<Pair<String, String>> = danhBa(),
+): List<BanGhiCuocGoi> {
+    val key = so9(so)
+    if (key.length != 9) return emptyList()
+    val tenCuaSo = dh.filter { so9(it.first) == key }.map { it.second }.filter { it.length >= 3 }.toSet()
+    val tenDuyNhat = tenCuaSo.singleOrNull()?.takeIf { t -> dh.count { it.second == t } == 1 }
+    return rows.filter { r ->
+        when {
+            key in r.keys -> true
+            r.keys.isNotEmpty() -> false
+            tenDuyNhat != null -> r.ten.contains(tenDuyNhat)
+            else -> false
+        }
+    }
 }
 
 /** Nhập bản ghi cuộc gọi của đúng số này (mọi hãng) vào ghi chú, theo đúng thời gian ghi. Trả về số bản mới. */
@@ -112,7 +151,7 @@ fun Context.nhapGhiAmHeThong(so: String): Int {
     val daNhap = prefs.getStringSet(khoaNho, emptySet())?.toMutableSet() ?: mutableSetOf()
     val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
     var dem = 0
-    for (ban in quetBanGhiCuocGoi().filter { it.so == so9(khoa) }.sortedBy { it.thoiGian }) {
+    for (ban in banGhiChoSo(so).sortedBy { it.thoiGian }) {
         val khoaBan = "${ban.ten}|${ban.thoiGian}"
         if (khoaBan in daNhap) continue
         val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, ban.id)) ?: continue
@@ -136,17 +175,11 @@ fun Context.saoLuuGhiAmHeThong() {
     if (checkPermission(quyenAm(), android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED) return
     Thread {
         try {
-            val khoaCuocGoi = quetBanGhiCuocGoi().map { it.so }.toSet()
-            if (khoaCuocGoi.isEmpty()) return@Thread
-            val soDanhBa = mutableSetOf<String>()
-            contentResolver.query(
-                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null
-            )?.use { c ->
-                while (c.moveToNext()) c.getString(0)?.let { soDanhBa.add(it) }
-            }
-            for (so in soDanhBa) {
-                if (so9(so).length == 9 && so9(so) in khoaCuocGoi) nhapGhiAmHeThong(so)
+            val rows = quetBanGhiCuocGoi()
+            if (rows.isEmpty()) return@Thread
+            val dh = danhBa()
+            for (so in dh.map { it.first }.distinct()) {
+                if (banGhiChoSo(so, rows, dh).isNotEmpty()) nhapGhiAmHeThong(so)
             }
         } catch (e: Exception) {
             android.util.Log.e("GhiChu", "lỗi sao lưu ghi âm", e)
