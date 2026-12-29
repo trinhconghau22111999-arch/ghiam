@@ -91,10 +91,6 @@ class MainActivity : Activity() {
     private lateinit var nutLuuViTri: android.widget.Button // dấu "+": số chưa lưu vị trí
     private lateinit var nutTimViTri: android.widget.Button // số đã lưu vị trí
     private lateinit var dongMoBanGhi: View // số chưa lưu danh bạ nhưng đã có ghi âm
-    private lateinit var dongLichSuSo: View // số chưa lưu nhưng đã từng gọi: hiện hàng như app Điện thoại
-    private lateinit var tvLichSuSo: TextView
-    private lateinit var tvLichSuPhu: TextView
-    private var dongTuyChonSo: List<View> = emptyList() // 3 mục menu khi số chưa từng gọi
     private var vuaGoi = false // đã bấm gọi, xoá số khi rời màn hình này
     private lateinit var lichSu: ListView
     private val soTrongLichSu = mutableListOf<String>()
@@ -231,15 +227,9 @@ class MainActivity : Activity() {
         // Số đang gõ chưa có trong danh bạ: hiện các thao tác như app Điện thoại bình thường
         vungKhongCo = cot().apply {
             visibility = View.GONE
-            dongLichSuSo = dongLichSu()
-            addView(dongLichSuSo)
-            val cacTuyChon = listOf(
-                dongTuyChon(R.drawable.ic_them_goi, "Tạo liên hệ mới") { taoLienHe() },
-                dongTuyChon(R.drawable.ic_nguoi_them, "Thêm vào liên lạc hiện có") { themVaoLienHe() },
-                dongTuyChon(R.drawable.ic_tin_nhan, "Gửi tin nhắn SMS") { nhanTin(edtSo.text.toString().trim(), tinNhanSan) },
-            )
-            cacTuyChon.forEach { addView(it) }
-            dongTuyChonSo = cacTuyChon
+            addView(dongTuyChon(R.drawable.ic_them_goi, "Tạo liên hệ mới") { taoLienHe() })
+            addView(dongTuyChon(R.drawable.ic_nguoi_them, "Thêm vào liên lạc hiện có") { themVaoLienHe() })
+            addView(dongTuyChon(R.drawable.ic_tin_nhan, "Gửi tin nhắn SMS") { nhanTin(edtSo.text.toString().trim(), tinNhanSan) })
             dongMoBanGhi = dongTuyChon(R.drawable.ic_but, "Mở bản ghi") { moGhiChu(edtSo.text.toString().trim()) }
             addView(dongMoBanGhi)
         }
@@ -606,7 +596,6 @@ class MainActivity : Activity() {
         tieuDeTraCuu.visibility = if (!dangNhap) View.GONE else if (coKhop) View.VISIBLE else View.INVISIBLE
         dsTraCuu.visibility = if (coKhop) View.VISIBLE else View.GONE
         vungKhongCo.visibility = if (dangNhap && !coKhop && danhBa.daTai) View.VISIBLE else View.GONE
-        capNhatDongLichSu(if (dangNhap && !coKhop) docNhatKy().filter { cungSo(it.so, so) } else emptyList(), so)
     }
 
     private fun xemViTri() {
@@ -628,61 +617,6 @@ class MainActivity : Activity() {
     }
 
     /** Một dòng thao tác (tạo/thêm liên hệ, nhắn tin) khi số đang gõ chưa có trong danh bạ. */
-    /** Hàng số đã từng gọi (giống app Điện thoại): số, cuộc gọi gần nhất, nút thông tin. */
-    private fun dongLichSu(): View = hang().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        isClickable = true
-        setPadding(dp(4), dp(14), dp(8), dp(14))
-        val nenTron = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(NEON)
-        }
-        val anh = android.widget.ImageView(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_nguoi_them)
-            setColorFilter(Color.WHITE)
-            background = nenTron
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        addView(anh, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
-        val chuGiua = cot().apply {
-            tvLichSuSo = chu("", 20f).apply { setTextColor(CHU) }
-            tvLichSuPhu = chu("", 15f).apply { setTextColor(Color.GRAY) }
-            addView(tvLichSuSo)
-            addView(tvLichSuPhu)
-        }
-        addView(chuGiua, LinearLayout.LayoutParams(0, -2, 1f))
-        val thongTin = android.widget.ImageButton(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_thong_tin)
-            setColorFilter(NEON)
-            background = null
-            contentDescription = "Chi tiết"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, ChiTietActivity::class.java)
-                    .putExtra("so", edtSo.text.toString().trim()))
-            }
-        }
-        addView(thongTin, LinearLayout.LayoutParams(dp(48), dp(48)))
-        setOnClickListener { goi() }
-    }
-
-    /** Hiện hàng lịch sử nếu số đã từng gọi, khi đó ẩn 3 mục menu; không có lịch sử thì hiện menu như cũ. */
-    private fun capNhatDongLichSu(ds: List<CuocGoi>, so: String) {
-        val daGoi = ds.isNotEmpty()
-        dongLichSuSo.visibility = if (daGoi) View.VISIBLE else View.GONE
-        dongTuyChonSo.forEach { it.visibility = if (daGoi) View.GONE else View.VISIBLE }
-        if (!daGoi) return
-        val gan = ds.maxByOrNull { it.luc } ?: return
-        val loai = when (gan.loai) {
-            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Cuộc gọi đi"
-            android.provider.CallLog.Calls.INCOMING_TYPE -> "Cuộc gọi đến"
-            else -> "Cuộc gọi nhỡ"
-        }
-        val gio = java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale("vi", "VN"))
-            .format(java.util.Date(gan.luc))
-        tvLichSuSo.text = so
-        tvLichSuPhu.text = "$loai • $gio"
-    }
-
     private fun dongTuyChon(hinh: Int, nhan: String, bam: () -> Unit): View = hang().apply {
         gravity = Gravity.CENTER_VERTICAL
         isClickable = true
