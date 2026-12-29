@@ -632,7 +632,7 @@ class MainActivity : Activity() {
     private fun dongLichSu(): View = hang().apply {
         gravity = Gravity.CENTER_VERTICAL
         isClickable = true
-        setPadding(dp(4), dp(14), dp(8), dp(14))
+        setPadding(0, dp(14), dp(8), dp(14))
         val nenTron = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(NEON)
@@ -643,7 +643,7 @@ class MainActivity : Activity() {
             background = nenTron
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
-        addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
+        addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(6) })
         val chuGiua = cot().apply {
             tvLichSuSo = chu("", 28f).apply {
                 setTextColor(CHU)
