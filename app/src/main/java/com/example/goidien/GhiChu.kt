@@ -146,6 +146,14 @@ fun Context.banGhiChoSo(
     }
 }
 
+/** Bản ghi này là bản đã nhập từ ghi âm cuộc gọi của hệ thống (khớp đúng giờ ghi đã lưu khi nhập). */
+private fun Context.laBanGhiHeThong(tep: File, khoa: String): Boolean {
+    val daNhap = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
+        .getStringSet("ghi_am_da_nhap_v3_$khoa", emptySet()) ?: emptySet()
+    val duoi = "|${tep.lastModified()}"
+    return daNhap.any { it.endsWith(duoi) }
+}
+
 private val khoaNhapGhiAm = Any()
 
 /** Xoá bản sao y hệt (cùng số, cùng giờ ghi, cùng dung lượng), mỗi bản chỉ giữ lại một. */
@@ -347,8 +355,10 @@ class GhiChuActivity : Activity() {
                 setOnClickListener { ngheHoacDung(this, tep) }
             }
             // Chữ "Xoá" nằm trong ô, góc trên bên trái
+            // Nút Xoá: bản ghi tự ghi âm màu đỏ, bản từ ghi âm cuộc gọi của hệ thống màu cam
+            val laHeThong = laBanGhiHeThong(tep, khoaGhiChu(so))
             val xoa = chu("Xoá", 16f).apply {
-                setTextColor(DO)
+                setTextColor(if (laHeThong) Color.rgb(255, 140, 0) else DO)
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, 0)
                 contentDescription = "Xoá $ten"
