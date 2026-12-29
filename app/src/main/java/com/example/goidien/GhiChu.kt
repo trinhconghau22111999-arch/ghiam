@@ -200,7 +200,12 @@ fun Context.moGhiChu(so: String) {
 }
 
 /** Sao lưu mọi bản ghi cuộc gọi của máy vào bộ nhớ riêng của app (chạy ở nền), để không mất khi hệ thống dọn file gốc. */
+private var luanSaoLuuCuoi = 0L
+
 fun Context.saoLuuGhiAmHeThong() {
+    val bayGio = System.currentTimeMillis()
+    if (bayGio - luanSaoLuuCuoi < 60_000L) return
+    luanSaoLuuCuoi = bayGio
     if (checkPermission(quyenAm(), android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED) return
     Thread {
         try {

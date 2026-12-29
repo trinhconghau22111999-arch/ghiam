@@ -434,6 +434,7 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
+        saoLuuGhiAmHeThong()
         super.onResume()
         // Không còn cuộc gọi nào thì gỡ thông báo cuộc gọi còn treo
         if (CuocGoiService.cuocGoi == null) getSystemService(android.app.NotificationManager::class.java).cancel(1)
