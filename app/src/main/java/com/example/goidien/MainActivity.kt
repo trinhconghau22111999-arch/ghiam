@@ -643,7 +643,7 @@ class MainActivity : Activity() {
             background = nenTron
             setPadding(dp(10), dp(10), dp(10), dp(10))
         }
-        addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(6) })
+        addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
         val chuGiua = cot().apply {
             tvLichSuSo = chu("", 28f).apply {
                 setTextColor(CHU)
