@@ -240,6 +240,7 @@ class GhiChuActivity : Activity() {
     private var chuCu: CharSequence = ""
     private var may: MediaRecorder? = null
     private var phat: MediaPlayer? = null
+    private var tangAm: android.media.audiofx.LoudnessEnhancer? = null
     private var batDau = 0L
     private val tay = Handler(Looper.getMainLooper())
     private val tam by lazy { File(cacheDir, "ghi_chu_tam.m4a") }
@@ -361,10 +362,26 @@ class GhiChuActivity : Activity() {
                 contentDescription = "Xoá $ten"
                 setOnClickListener { hoiXoa(ten, tep) }
             }
+            // Biểu tượng loa: bấm đúp để chỉnh âm lượng chung cho mọi bản ghi
+            val loa = android.widget.ImageButton(this).apply {
+                setImageResource(R.drawable.ic_loa)
+                setColorFilter(CHU)
+                background = null
+                contentDescription = "Âm lượng"
+                val nhanDoi = android.view.GestureDetector(this@GhiChuActivity, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                    override fun onDown(e: android.view.MotionEvent): Boolean = true
+                    override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                        hienAmLuong()
+                        return true
+                    }
+                })
+                setOnTouchListener { _, e -> nhanDoi.onTouchEvent(e); false }
+            }
             val o = FrameLayout(this).apply {
                 background = khungNeon(NEON, Color.TRANSPARENT, 14)
                 addView(chuO, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
                 addView(xoa, FrameLayout.LayoutParams(dp(52), dp(40), Gravity.START or Gravity.TOP))
+                addView(loa, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(8) })
             }
             danhSach.addView(o, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
@@ -487,12 +504,44 @@ class GhiChuActivity : Activity() {
             return
         }
         phat = p
+        try {
+            tangAm?.release()
+            tangAm = android.media.audiofx.LoudnessEnhancer(p.audioSessionId).apply { setTargetGain(amLuongDangChon() * 20) }
+        } catch (_: Exception) {
+            tangAm = null
+        }
         oDangPhat = o
         chuCu = o.text
         o.text = "■ Đang phát (${DateUtils.formatElapsedTime(p.duration / 1000L)})\nChạm để dừng"
     }
 
+    /** Âm lượng bản ghi dùng chung cho mọi bản: 0 = mức bình thường, 100 = lớn nhất (tăng thêm 20 dB). */
+    private fun amLuongDangChon(): Int = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).getInt("am_luong_ghi_am", 0)
+
+    private fun hienAmLuong() {
+        val thanh = android.widget.SeekBar(this).apply {
+            max = 100
+            progress = amLuongDangChon()
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar?, mucMoi: Int, tuNguoiDung: Boolean) {
+                    getSharedPreferences("xuong_app", Context.MODE_PRIVATE).edit().putInt("am_luong_ghi_am", mucMoi).apply()
+                    tangAm?.setTargetGain(mucMoi * 20)
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar?) {}
+            })
+            setPadding(dp(24), dp(16), dp(24), dp(16))
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Âm lượng bản ghi")
+            .setView(thanh)
+            .setPositiveButton("Xong", null)
+            .show()
+    }
+
     private fun dungNghe() {
+        tangAm?.release()
+        tangAm = null
         phat?.release()
         phat = null
         oDangPhat?.text = chuCu
