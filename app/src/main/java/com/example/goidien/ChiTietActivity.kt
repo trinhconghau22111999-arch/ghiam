@@ -73,10 +73,6 @@ class ChiTietActivity : Activity() {
             setOnClickListener { taoLienHe() }
         })
 
-        the().addView(dong("Gửi tin nhắn SMS", 18f, CHU).apply {
-            setOnClickListener { nhanTin(so, tinNhanSan) }
-        })
-
         val daChan = daChan()
         the().addView(dong(if (daChan) "Bỏ chặn số" else "Chặn số", 18f, DO).apply {
             setOnClickListener { doiChan(daChan) }

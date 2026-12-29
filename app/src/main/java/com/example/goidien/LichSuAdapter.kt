@@ -83,8 +83,7 @@ class LichSuAdapter(private val ctx: Context, private val ds: List<CuocGoi>) : B
         if (!ctx.batGhiChu || khoaGhiChu(so).isEmpty()) return chuSo
         return ctx.hang().apply {
             gravity = Gravity.CENTER_VERTICAL
-            // Cột số có độ rộng cố định để cây bút luôn thẳng hàng giữa các dòng
-            addView(chuSo, LinearLayout.LayoutParams(ctx.dp(150), -2))
+            addView(chuSo)
             val but = icon(R.drawable.ic_but, "Ghi chú ghi âm") { ctx.moGhiChu(so) }
             but.setPadding(ctx.dp(10), ctx.dp(4), ctx.dp(10), ctx.dp(4))
             but.setColorFilter(CHU) // trắng trên nền đen, đậm trên nền trắng

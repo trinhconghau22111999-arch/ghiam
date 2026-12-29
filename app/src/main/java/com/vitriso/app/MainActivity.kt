@@ -500,7 +500,7 @@ class MainActivity : AppCompatActivity() {
         }
         val cfg = Configuration.getInstance()
         // Tên nhận diện riêng theo quy định của OSM (tên com.example.* dễ bị chặn)
-        cfg.userAgentValue = "TroLyGHN/1.0 (+https://github.com/trinhconghau22111999-arch/GHN_full)"
+        cfg.userAgentValue = "TroLyGHN/1.0 (+https://github.com/trinhconghau22111999-arch/ghiam)"
         // Cache bản đồ đã xem lưu ở filesDir (không bị Android tự dọn khi đầy bộ nhớ / không mất khi "Xóa bộ nhớ đệm")
         val base = File(filesDir, "osmdroid")
         migrateTileCache(File(cacheDir, "osmdroid"), base)

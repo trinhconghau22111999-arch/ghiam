@@ -71,7 +71,6 @@ class CaiDatActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         apGiaoDien()
         super.onCreate(savedInstanceState)
-        dongBoGiaoDienGoi()
         val goc = cot().apply { setPadding(dp(16), dp(8), dp(16), dp(24)) } // bớt khoảng trắng thừa phía trên
         goc.addView(chu("Cài đặt", 26f).apply { kieuTieuDe() }, -1, -2)
         goc.addView(chu("Phiên bản đang dùng: $banDangDung", 18f), -1, -2)
@@ -88,22 +87,7 @@ class CaiDatActivity : Activity() {
             recreate()
         }, khoang())
         goc.addView(nut("Đổi màu: ${CAC_MAU[mauDaChon].ten}") { chonMau() }, khoang())
-        // Ô tích: tích = dùng giao diện gọi của app (Mẫu 1); bỏ tích = dùng giao diện gọi của hệ thống
-        val oTichGoi = android.widget.CheckBox(this).apply {
-            text = "Dùng giao diện gọi của app"
-            textSize = 18f
-            setTextColor(CHU)
-            isChecked = trangGoi != CAC_TRANG_GOI.lastIndex
-            // Đang có chức năng xuống app bật thì không cho bỏ tích
-            isEnabled = !(goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || soCoDinh.isNotEmpty())
-            setOnCheckedChangeListener { _, bat ->
-                trangGoi = if (bat) 0 else CAC_TRANG_GOI.lastIndex
-                recreate()
-            }
-        }
-        goc.addView(oTichGoi, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-        // Chỉ hiện nút chọn mẫu khi đang tích dùng giao diện gọi của app
-        if (trangGoi != CAC_TRANG_GOI.lastIndex) goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
+        goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
         // Bút: ẩn hoặc hiện cả khối "Xuống app" bên dưới
         val khoiXuongApp = mutableListOf<android.view.View>()
         val penXuongApp = android.widget.ImageButton(this).apply {
@@ -340,26 +324,10 @@ class CaiDatActivity : Activity() {
             .show()
     }
 
-    /** Bật một trong các chức năng xuống app (Gọi 3 cuộc, Log ảo Chặn số, Log ảo 14s, Chức năng ẩn) thì tự tích
-     *  «Dùng giao diện gọi của app»; tắt hết thì trả lại trạng thái trước đó. */
-    private fun dongBoGiaoDienGoi() {
-        val prefs = getSharedPreferences("xuong_app", android.content.Context.MODE_PRIVATE)
-        val coBatChucNang = goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || soCoDinh.isNotEmpty()
-        val daTuTich = prefs.getBoolean("da_tu_tich_giao_dien", false)
-        if (coBatChucNang && !daTuTich) {
-            prefs.edit().putBoolean("da_tu_tich_giao_dien", true).putInt("trang_goi_cu", trangGoi).apply()
-            trangGoi = 0
-        } else if (!coBatChucNang && daTuTich) {
-            val cu = prefs.getInt("trang_goi_cu", CAC_TRANG_GOI.lastIndex)
-            prefs.edit().putBoolean("da_tu_tich_giao_dien", false).apply()
-            trangGoi = cu
-        }
-    }
-
     private fun chonTrangGoi() {
         AlertDialog.Builder(this)
             .setTitle("Trang gọi")
-            .setSingleChoiceItems(CAC_TRANG_GOI.dropLast(1).toTypedArray(), trangGoi) { hop, i ->
+            .setSingleChoiceItems(CAC_TRANG_GOI.toTypedArray(), trangGoi) { hop, i ->
                 trangGoi = i
                 hop.dismiss()
                 recreate()

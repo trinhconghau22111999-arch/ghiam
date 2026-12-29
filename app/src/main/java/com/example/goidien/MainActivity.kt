@@ -91,10 +91,6 @@ class MainActivity : Activity() {
     private lateinit var nutLuuViTri: android.widget.Button // dấu "+": số chưa lưu vị trí
     private lateinit var nutTimViTri: android.widget.Button // số đã lưu vị trí
     private lateinit var dongMoBanGhi: View // số chưa lưu danh bạ nhưng đã có ghi âm
-    private lateinit var dongLichSuSo: View // số chưa lưu nhưng đã từng gọi: hiện hàng như app Điện thoại
-    private lateinit var tvLichSuSo: TextView
-    private lateinit var tvLichSuPhu: TextView
-    private var dongTuyChonSo: List<View> = emptyList() // 3 mục menu khi số chưa từng gọi
     private var vuaGoi = false // đã bấm gọi, xoá số khi rời màn hình này
     private lateinit var lichSu: ListView
     private val soTrongLichSu = mutableListOf<String>()
@@ -121,14 +117,12 @@ class MainActivity : Activity() {
     private lateinit var hangTieuDe: android.widget.LinearLayout
     private lateinit var nutLogChanSo: Button
     private lateinit var nutLog14s: Button
-    private lateinit var nutViTriAo: Button
     private lateinit var anKhiTraCuu: List<View> // tiêu đề, kính lúp, bánh răng: ẩn khi đang nhập số
 
     override fun onCreate(savedInstanceState: Bundle?) {
         apGiaoDien()
         daDungMa = maGiaoDien()
         super.onCreate(savedInstanceState)
-        saoLuuGhiAmHeThong()
         val goc = cot().apply {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             isFocusableInTouchMode = true // không tự mở bàn phím ở ô tìm kiếm
@@ -154,7 +148,6 @@ class MainActivity : Activity() {
         }
         nutLogChanSo = nutLogAo("0s") { bamLogAo(2) }
         nutLog14s = nutLogAo("14s") { bamLogAo(3) }
-        nutViTriAo = nutLogAo("VT") { batTatViTriAo() }
         hangTieuDe = hang()
         goc.addView(hangTieuDe.apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -170,7 +163,6 @@ class MainActivity : Activity() {
             }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
             addView(nutLogChanSo, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
             addView(nutLog14s, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
-            addView(nutViTriAo, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
             addView(nutTim, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
             addView(banhRang, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
         }, -1, -2)
@@ -234,15 +226,9 @@ class MainActivity : Activity() {
         // Số đang gõ chưa có trong danh bạ: hiện các thao tác như app Điện thoại bình thường
         vungKhongCo = cot().apply {
             visibility = View.GONE
-            dongLichSuSo = dongLichSu()
-            addView(dongLichSuSo)
-            val cacTuyChon = listOf(
-                dongTuyChon(R.drawable.ic_them_goi, "Tạo liên hệ mới") { taoLienHe() },
-                dongTuyChon(R.drawable.ic_nguoi_them, "Thêm vào liên lạc hiện có") { themVaoLienHe() },
-                dongTuyChon(R.drawable.ic_tin_nhan, "Gửi tin nhắn SMS") { nhanTin(edtSo.text.toString().trim(), tinNhanSan) },
-            )
-            cacTuyChon.forEach { addView(it) }
-            dongTuyChonSo = cacTuyChon
+            addView(dongTuyChon(R.drawable.ic_them_goi, "Tạo liên hệ mới") { taoLienHe() })
+            addView(dongTuyChon(R.drawable.ic_nguoi_them, "Thêm vào liên lạc hiện có") { themVaoLienHe() })
+            addView(dongTuyChon(R.drawable.ic_tin_nhan, "Gửi tin nhắn SMS") { nhanTin(edtSo.text.toString().trim(), tinNhanSan) })
             dongMoBanGhi = dongTuyChon(R.drawable.ic_but, "Mở bản ghi") { moGhiChu(edtSo.text.toString().trim()) }
             addView(dongMoBanGhi)
         }
@@ -432,46 +418,11 @@ class MainActivity : Activity() {
         capNhatNutLogAo()
     }
 
-    /** Nút VT ở trang quay số: bật/tắt vị trí ảo, dùng điểm đã chọn lần cuối trong mục Vị trí ảo. */
-    private fun batTatViTriAo() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            android.widget.Toast.makeText(this, "Hãy cấp quyền vị trí trong mục Vị trí ảo trước", android.widget.Toast.LENGTH_LONG).show()
-            return
-        }
-        if (com.vitriso.app.VitriAoService.active) {
-            stopService(Intent(this, com.vitriso.app.VitriAoService::class.java))
-        } else {
-            val pr = getSharedPreferences("vitriao", MODE_PRIVATE)
-            val lat = pr.getString("lat", null)?.toDoubleOrNull()
-            val lng = pr.getString("lng", null)?.toDoubleOrNull()
-            if (lat == null || lng == null) {
-                android.widget.Toast.makeText(this, "Hãy mở Vị trí ảo và chọn điểm trước", android.widget.Toast.LENGTH_LONG).show()
-                return
-            }
-            startForegroundService(
-                Intent(this, com.vitriso.app.VitriAoService::class.java)
-                    .putExtra("lat", lat)
-                    .putExtra("lng", lng)
-            )
-        }
-        nutViTriAo.postDelayed({ capNhatNutViTriAo() }, 300)
-    }
-
-    private fun capNhatNutViTriAo() {
-        if (!::nutViTriAo.isInitialized) return
-        val bat = com.vitriso.app.VitriAoService.active
-        nutViTriAo.text = if (bat) "ON" else "OFF"
-        datKieuNutLog(nutViTriAo, bat)
-    }
-
     private fun capNhatNutLogAo() {
         if (!::nutLogChanSo.isInitialized) return
         val hien = if (hienLogAo) View.VISIBLE else View.GONE
         nutLogChanSo.visibility = hien
         nutLog14s.visibility = hien
-        // Nút VT chỉ hiện khi bản đồ đang bật và các nút 0s, 14s đang hiện
-        nutViTriAo.visibility = if (hienLogAo && batBanDo && edtSo.text.toString().trim().isNotEmpty()) View.VISIBLE else View.GONE
-        capNhatNutViTriAo()
         datKieuNutLog(nutLogChanSo, goiBaCuoc2)
         datKieuNutLog(nutLog14s, goiBaCuoc3)
     }
@@ -482,7 +433,6 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
-        saoLuuGhiAmHeThong()
         super.onResume()
         // Không còn cuộc gọi nào thì gỡ thông báo cuộc gọi còn treo
         if (CuocGoiService.cuocGoi == null) getSystemService(android.app.NotificationManager::class.java).cancel(1)
@@ -579,7 +529,6 @@ class MainActivity : Activity() {
             Manifest.permission.WRITE_CALL_LOG,
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_PHONE_NUMBERS,
-            quyenAm(),
             Manifest.permission.WRITE_CONTACTS,
             Manifest.permission.READ_CONTACTS
         )
@@ -637,8 +586,6 @@ class MainActivity : Activity() {
         // Đang nhập số vẫn giữ 0s, 14s đúng chỗ (INVISIBLE giữ chỗ); tắt Log ảo thì GONE cho gọn
         val kieuAn = if (!dangNhap) View.VISIBLE else if (hienLogAo) View.INVISIBLE else View.GONE
         anKhiTraCuu.forEach { it.visibility = kieuAn }
-        // Nút VT chỉ hiện ở màn quay số (đang nhập số), không hiện ở danh sách Gần đây
-        if (::nutViTriAo.isInitialized) nutViTriAo.visibility = if (dangNhap && hienLogAo && batBanDo) View.VISIBLE else View.GONE
         vungTraCuu.visibility = if (dangNhap) View.VISIBLE else View.GONE
         val kq = if (dangNhap) danhBa.timTheoSo(so) else emptyList()
         boTraCuu.dat(kq, so)
@@ -646,7 +593,6 @@ class MainActivity : Activity() {
         tieuDeTraCuu.visibility = if (!dangNhap) View.GONE else if (coKhop) View.VISIBLE else View.INVISIBLE
         dsTraCuu.visibility = if (coKhop) View.VISIBLE else View.GONE
         vungKhongCo.visibility = if (dangNhap && !coKhop && danhBa.daTai) View.VISIBLE else View.GONE
-        capNhatDongLichSu(if (dangNhap && !coKhop) docNhatKy().filter { cungSo(it.so, so) } else emptyList(), so)
     }
 
     private fun xemViTri() {
@@ -668,71 +614,6 @@ class MainActivity : Activity() {
     }
 
     /** Một dòng thao tác (tạo/thêm liên hệ, nhắn tin) khi số đang gõ chưa có trong danh bạ. */
-    /** Hàng số đã từng gọi (giống app Điện thoại): số, cuộc gọi gần nhất, nút thông tin. */
-    private fun dongLichSu(): View = hang().apply {
-        gravity = Gravity.CENTER_VERTICAL
-        isClickable = true
-        setPadding(0, dp(14), dp(8), dp(14))
-        val nenTron = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(NEON)
-        }
-        val anh = android.widget.ImageView(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_nguoi_them)
-            setColorFilter(Color.WHITE)
-            background = nenTron
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-        }
-        addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
-        val chuGiua = cot().apply {
-            tvLichSuSo = chu("", 28f).apply {
-                setTextColor(CHU)
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                setPadding(0, 0, 0, 0)
-            }
-            tvLichSuPhu = chu("", 15f).apply {
-                setTextColor(Color.GRAY)
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                setPadding(0, 0, 0, 0)
-            }
-            addView(tvLichSuSo)
-            addView(tvLichSuPhu)
-        }
-        addView(chuGiua, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
-        val thongTin = android.widget.ImageButton(this@MainActivity).apply {
-            setImageResource(R.drawable.ic_thong_tin)
-            setColorFilter(NEON)
-            background = null
-            contentDescription = "Chi tiết"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, ChiTietActivity::class.java)
-                    .putExtra("so", edtSo.text.toString().trim()))
-            }
-        }
-        addView(thongTin, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)))
-        setOnClickListener { goi() }
-    }
-
-    /** Hiện hàng lịch sử nếu số đã từng gọi, khi đó ẩn 3 mục menu; không có lịch sử thì hiện menu như cũ. */
-    private fun capNhatDongLichSu(ds: List<CuocGoi>, so: String) {
-        val daGoi = ds.isNotEmpty()
-        dongLichSuSo.visibility = if (daGoi) View.VISIBLE else View.GONE
-        dongTuyChonSo.forEach { it.visibility = if (daGoi) View.GONE else View.VISIBLE }
-        if (!daGoi) return
-        val gan = ds.maxByOrNull { it.luc } ?: return
-        val loai = when (gan.loai) {
-            android.provider.CallLog.Calls.OUTGOING_TYPE -> "Cuộc gọi đi"
-            android.provider.CallLog.Calls.INCOMING_TYPE -> "Cuộc gọi đến"
-            else -> "Cuộc gọi nhỡ"
-        }
-        val gio = java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale("vi", "VN"))
-            .format(java.util.Date(gan.luc))
-        tvLichSuSo.text = so
-        tvLichSuPhu.text = "$loai • $gio"
-    }
-
     private fun dongTuyChon(hinh: Int, nhan: String, bam: () -> Unit): View = hang().apply {
         gravity = Gravity.CENTER_VERTICAL
         isClickable = true
