@@ -71,6 +71,7 @@ class CaiDatActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         apGiaoDien()
         super.onCreate(savedInstanceState)
+        dongBoGiaoDienGoi()
         val goc = cot().apply { setPadding(dp(16), dp(8), dp(16), dp(24)) } // bớt khoảng trắng thừa phía trên
         goc.addView(chu("Cài đặt", 26f).apply { kieuTieuDe() }, -1, -2)
         goc.addView(chu("Phiên bản đang dùng: $banDangDung", 18f), -1, -2)
@@ -335,6 +336,22 @@ class CaiDatActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    /** Bật một trong các chức năng xuống app (Gọi 3 cuộc, Log ảo Chặn số, Log ảo 14s, Chức năng ẩn) thì tự tích
+     *  «Dùng giao diện gọi của app»; tắt hết thì trả lại trạng thái trước đó. */
+    private fun dongBoGiaoDienGoi() {
+        val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
+        val coBatChucNang = goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || daMoKhoaAn
+        val daTuTich = prefs.getBoolean("da_tu_tich_giao_dien", false)
+        if (coBatChucNang && !daTuTich) {
+            prefs.edit().putBoolean("da_tu_tich_giao_dien", true).putInt("trang_goi_cu", trangGoi).apply()
+            trangGoi = 0
+        } else if (!coBatChucNang && daTuTich) {
+            val cu = prefs.getInt("trang_goi_cu", CAC_TRANG_GOI.lastIndex)
+            prefs.edit().putBoolean("da_tu_tich_giao_dien", false).apply()
+            trangGoi = cu
+        }
     }
 
     private fun chonTrangGoi() {
