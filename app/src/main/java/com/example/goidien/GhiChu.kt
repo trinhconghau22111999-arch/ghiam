@@ -93,7 +93,11 @@ fun Context.quetBanGhiCuocGoi(): List<BanGhiCuocGoi> {
             val taken = c.getLong(2)
             val modified = c.getLong(3) * 1000L
             val duong = c.getString(4).orEmpty()
-            val thoiGian = if (taken > 0L) taken else modified
+            // Tên file dạng "Tên-yyyyMMddHHmmss.aac" có sẵn giờ ghi thật: ưu tiên giờ đó
+            val gioTrongTen = Regex("(?<!\\d)(20\\d{12})(?!\\d)").find(ten)?.value?.let {
+                try { java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).parse(it)?.time ?: 0L } catch (e: Exception) { 0L }
+            } ?: 0L
+            val thoiGian = if (gioTrongTen > 0L) gioTrongTen else if (taken > 0L) taken else modified
             if (thoiGian <= 0L) continue
             ketQua.add(BanGhiCuocGoi(id, soTrong(duong) + soTrong(ten), ten, thoiGian))
         }
