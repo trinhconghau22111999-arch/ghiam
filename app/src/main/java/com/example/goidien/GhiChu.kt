@@ -332,16 +332,8 @@ class GhiChuActivity : Activity() {
     /** Nhập bản ghi cuộc gọi ở nền rồi vẽ lại danh sách, bản mới nhất nằm trên. */
     private fun nhapVaVe() {
         Thread {
-            val tim = try { banGhiChoSo(so).size } catch (e: Exception) { -1 }
-            val nhap = try { nhapGhiAmHeThong(so) } catch (e: Exception) { -1 }
-            runOnUiThread {
-                when {
-                    tim < 0 || nhap < 0 -> bao("Lỗi khi đọc bản ghi cuộc gọi")
-                    tim == 0 -> bao("Không thấy bản ghi cuộc gọi nào của số này (kiểm tra quyền đọc âm thanh)")
-                    else -> bao("Tìm thấy $tim bản ghi, nhập thêm $nhap")
-                }
-                veDanhSach()
-            }
+            try { nhapGhiAmHeThong(so) } catch (e: Exception) { -1 }
+            runOnUiThread { veDanhSach() }
         }.start()
     }
 
