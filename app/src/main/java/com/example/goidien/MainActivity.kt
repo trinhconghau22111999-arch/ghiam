@@ -648,10 +648,12 @@ class MainActivity : Activity() {
             tvLichSuSo = chu("", 28f).apply {
                 setTextColor(CHU)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0)
             }
             tvLichSuPhu = chu("", 15f).apply {
                 setTextColor(Color.GRAY)
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, 0)
             }
             addView(tvLichSuSo)
             addView(tvLichSuPhu)
