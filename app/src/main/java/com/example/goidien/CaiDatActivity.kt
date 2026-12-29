@@ -99,6 +99,8 @@ class CaiDatActivity : Activity() {
             }
         }
         goc.addView(oTichGoi, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        // Chỉ hiện nút chọn mẫu khi đang tích dùng giao diện gọi của app
+        if (trangGoi != CAC_TRANG_GOI.lastIndex) goc.addView(nut("Trang gọi: ${CAC_TRANG_GOI[trangGoi]}") { chonTrangGoi() }, khoang())
         // Bút: ẩn hoặc hiện cả khối "Xuống app" bên dưới
         val khoiXuongApp = mutableListOf<android.view.View>()
         val penXuongApp = android.widget.ImageButton(this).apply {
@@ -338,10 +340,10 @@ class CaiDatActivity : Activity() {
     private fun chonTrangGoi() {
         AlertDialog.Builder(this)
             .setTitle("Trang gọi")
-            .setSingleChoiceItems(CAC_TRANG_GOI.toTypedArray(), trangGoi) { hop, i ->
+            .setSingleChoiceItems(CAC_TRANG_GOI.dropLast(1).toTypedArray(), trangGoi) { hop, i ->
                 trangGoi = i
                 hop.dismiss()
-                if (i == CAC_TRANG_GOI.lastIndex) hoiDatLaiDienThoai() else recreate()
+                recreate()
             }
             .show()
     }
