@@ -95,7 +95,7 @@ class CaiDatActivity : Activity() {
             isChecked = trangGoi != CAC_TRANG_GOI.lastIndex
             setOnCheckedChangeListener { _, bat ->
                 trangGoi = if (bat) 0 else CAC_TRANG_GOI.lastIndex
-                if (bat) recreate() else hoiDatLaiDienThoai()
+                recreate()
             }
         }
         goc.addView(oTichGoi, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
@@ -345,19 +345,6 @@ class CaiDatActivity : Activity() {
                 hop.dismiss()
                 recreate()
             }
-            .show()
-    }
-
-    /** Chọn « Hệ thống »: muốn máy dùng giao diện gọi của hệ thống thì phải đặt lại ứng dụng Điện thoại mặc định. */
-    private fun hoiDatLaiDienThoai() {
-        AlertDialog.Builder(this)
-            .setTitle("Giao diện gọi hệ thống")
-            .setMessage("Khi chọn mục này, app không hiện giao diện gọi nữa. Để máy dùng giao diện gọi của hệ thống, hãy đặt lại ứng dụng Điện thoại mặc định trong Cài đặt.")
-            .setPositiveButton("Mở cài đặt") { _, _ ->
-                startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-            }
-            .setNegativeButton("Để sau", null)
-            .setOnDismissListener { recreate() }
             .show()
     }
 
