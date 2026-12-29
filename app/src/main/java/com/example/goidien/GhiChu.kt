@@ -59,34 +59,48 @@ fun Context.coGhiChu(so: String) = dsGhiChu(so).isNotEmpty()
 private fun quyenAm(): String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
-/** Nhập các bản ghi cuộc gọi của máy (Music/PhoneRecord/84<số>) vào ghi chú của số; bản chưa nhập mới được thêm. Trả về số bản mới. */
+/** Nhập bản ghi cuộc gọi của máy (Music/PhoneRecord/84<số>) vào ghi chú của đúng số đó, theo đúng thời gian ghi. Trả về số bản mới. */
 fun Context.nhapGhiAmHeThong(so: String): Int {
     val khoa = khoaGhiChu(so)
     if (khoa.length < 2) return 0
     val thuMuc = "Music/PhoneRecord/84" + khoa.substring(1) + "/%"
     val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
-    val khoaNho = "ghi_am_da_nhap_$khoa"
+    val khoaNho = "ghi_am_da_nhap_v2_$khoa"
     val daNhap = prefs.getStringSet(khoaNho, emptySet())?.toMutableSet() ?: mutableSetOf()
-    var dem = 0
     val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
     val cot = arrayOf(
         android.provider.MediaStore.Audio.Media._ID,
         android.provider.MediaStore.Audio.Media.DISPLAY_NAME,
+        android.provider.MediaStore.Audio.Media.DATE_TAKEN,
+        android.provider.MediaStore.Audio.Media.DATE_MODIFIED,
     )
+    // Lấy đủ thông tin của mọi file trong thư mục của số này trước, rồi mới chép
+    val dong = mutableListOf<Triple<Long, String, Long>>()
     contentResolver.query(
         uri, cot,
         "${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?", arrayOf(thuMuc),
-        "${android.provider.MediaStore.Audio.Media.DATE_ADDED} ASC"
+        null
     )?.use { c ->
         while (c.moveToNext()) {
             val id = c.getLong(0)
             val ten = c.getString(1) ?: continue
-            if (ten in daNhap) continue
-            val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, id)) ?: continue
-            vao.use { nguon -> tepMoi(so).outputStream().use { dich -> nguon.copyTo(dich) } }
-            daNhap.add(ten)
-            dem++
+            val taken = c.getLong(2)
+            val modified = c.getLong(3) * 1000L
+            val thoiGian = if (taken > 0L) taken else modified
+            if (thoiGian <= 0L) continue
+            dong.add(Triple(id, ten, thoiGian))
         }
+    }
+    var dem = 0
+    for ((id, ten, thoiGian) in dong.sortedBy { it.third }) {
+        val khoaBan = "$ten|$thoiGian"
+        if (khoaBan in daNhap) continue
+        val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, id)) ?: continue
+        val dich = tepMoi(so)
+        vao.use { nguon -> dich.outputStream().use { ra -> nguon.copyTo(ra) } }
+        dich.setLastModified(thoiGian)
+        daNhap.add(khoaBan)
+        dem++
     }
     prefs.edit().putStringSet(khoaNho, daNhap).apply()
     return dem
@@ -219,8 +233,10 @@ class GhiChuActivity : Activity() {
     private fun veDanhSach() {
         danhSach.removeAllViews()
         oDangPhat = null
-        dsGhiChu(so).asReversed().forEach { (stt, tep) ->
-            val ten = "Bản ghi $stt"
+        // Sắp theo thời gian ghi thật: bản mới nhất nằm trên, hiện giờ ghi
+        dsGhiChu(so).map { it.second }.sortedByDescending { it.lastModified() }.forEach { tep ->
+            val ten = java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale("vi", "VN"))
+                .format(java.util.Date(tep.lastModified()))
             val chuO = chu("▶ $ten\nChạm để nghe", 17f).apply {
                 gravity = Gravity.CENTER
                 setTextColor(CHU)
