@@ -94,6 +94,8 @@ class CaiDatActivity : Activity() {
             textSize = 18f
             setTextColor(CHU)
             isChecked = trangGoi != CAC_TRANG_GOI.lastIndex
+            // Đang có chức năng xuống app bật thì không cho bỏ tích
+            isEnabled = !(goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || daMoKhoaAn)
             setOnCheckedChangeListener { _, bat ->
                 trangGoi = if (bat) 0 else CAC_TRANG_GOI.lastIndex
                 recreate()
