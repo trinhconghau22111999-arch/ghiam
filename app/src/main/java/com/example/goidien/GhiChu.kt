@@ -515,7 +515,10 @@ class GhiChuActivity : Activity() {
         phat = p
         try {
             tangAm?.release()
-            tangAm = android.media.audiofx.LoudnessEnhancer(p.audioSessionId).apply { setTargetGain(amLuongDangChon() * 20) }
+            tangAm = android.media.audiofx.LoudnessEnhancer(p.audioSessionId).apply {
+                setTargetGain(amLuongDangChon() * 20)
+                enabled = true
+            }
         } catch (_: Exception) {
             tangAm = null
         }
