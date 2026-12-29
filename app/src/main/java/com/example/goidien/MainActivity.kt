@@ -170,7 +170,7 @@ class MainActivity : Activity() {
             }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
             addView(nutLogChanSo, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
             addView(nutLog14s, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
-            addView(nutViTriAo, android.widget.LinearLayout.LayoutParams(dp(64), dp(40)).apply { marginEnd = dp(6) })
+            addView(nutViTriAo, android.widget.LinearLayout.LayoutParams(dp(48), dp(40)).apply { marginEnd = dp(6) })
             addView(nutTim, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(8) })
             addView(banhRang, android.widget.LinearLayout.LayoutParams(dp(44), dp(44)))
         }, -1, -2)
@@ -461,7 +461,7 @@ class MainActivity : Activity() {
         if (!::nutViTriAo.isInitialized) return
         val bat = com.vitriso.app.VitriAoService.active
         nutViTriAo.text = if (bat) "ON" else "OFF"
-        nutViTriAo.setTextColor(if (bat) Color.rgb(211, 47, 47) else NEON)
+        datKieuNutLog(nutViTriAo, bat)
     }
 
     private fun capNhatNutLogAo() {
