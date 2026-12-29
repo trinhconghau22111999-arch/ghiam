@@ -56,7 +56,7 @@ private fun Context.tepMoi(so: String): File {
 
 fun Context.coGhiChu(so: String) = dsGhiChu(so).isNotEmpty()
 
-private fun quyenAm(): String =
+fun quyenAm(): String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
 /** Nhập bản ghi cuộc gọi của máy (Music/PhoneRecord/84<số>) vào ghi chú của đúng số đó, theo đúng thời gian ghi. Trả về số bản mới. */
@@ -109,6 +109,33 @@ fun Context.nhapGhiAmHeThong(so: String): Int {
 fun Context.moGhiChu(so: String) {
     if (khoaGhiChu(so).isEmpty()) return
     startActivity(Intent(this, GhiChuActivity::class.java).putExtra("so", so))
+}
+
+/** Sao lưu mọi bản ghi cuộc gọi của máy vào bộ nhớ riêng của app (chạy ở nền), để không mất khi hệ thống dọn file gốc. */
+fun Context.saoLuuGhiAmHeThong() {
+    if (checkPermission(quyenAm(), android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED) return
+    Thread {
+        try {
+            val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            val cacSo = mutableSetOf<String>()
+            contentResolver.query(
+                uri,
+                arrayOf(android.provider.MediaStore.Audio.Media.RELATIVE_PATH),
+                "${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
+                arrayOf("Music/PhoneRecord/84%"),
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val duong = c.getString(0) ?: continue
+                    val m = Regex("Music/PhoneRecord/84(\\d+)/").find(duong) ?: continue
+                    cacSo.add("0" + m.groupValues[1])
+                }
+            }
+            for (so in cacSo) nhapGhiAmHeThong(so)
+        } catch (e: Exception) {
+            android.util.Log.e("GhiChu", "lỗi sao lưu ghi âm", e)
+        }
+    }.start()
 }
 
 /** Khung màu chủ đạo bo bốn góc quanh nút cây bút, để thấy rõ vùng bấm. */
