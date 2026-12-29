@@ -645,8 +645,14 @@ class MainActivity : Activity() {
         }
         addView(anh, android.widget.LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(12) })
         val chuGiua = cot().apply {
-            tvLichSuSo = chu("", 20f).apply { setTextColor(CHU) }
-            tvLichSuPhu = chu("", 15f).apply { setTextColor(Color.GRAY) }
+            tvLichSuSo = chu("", 28f).apply {
+                setTextColor(CHU)
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }
+            tvLichSuPhu = chu("", 15f).apply {
+                setTextColor(Color.GRAY)
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            }
             addView(tvLichSuSo)
             addView(tvLichSuPhu)
         }
