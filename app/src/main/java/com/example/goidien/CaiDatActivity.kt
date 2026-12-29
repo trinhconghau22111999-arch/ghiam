@@ -95,7 +95,7 @@ class CaiDatActivity : Activity() {
             setTextColor(CHU)
             isChecked = trangGoi != CAC_TRANG_GOI.lastIndex
             // Đang có chức năng xuống app bật thì không cho bỏ tích
-            isEnabled = !(goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || daMoKhoaAn)
+            isEnabled = !(goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || soCoDinh.isNotEmpty())
             setOnCheckedChangeListener { _, bat ->
                 trangGoi = if (bat) 0 else CAC_TRANG_GOI.lastIndex
                 recreate()
@@ -344,7 +344,7 @@ class CaiDatActivity : Activity() {
      *  «Dùng giao diện gọi của app»; tắt hết thì trả lại trạng thái trước đó. */
     private fun dongBoGiaoDienGoi() {
         val prefs = getSharedPreferences("xuong_app", android.content.Context.MODE_PRIVATE)
-        val coBatChucNang = goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || daMoKhoaAn
+        val coBatChucNang = goiBaCuoc || goiBaCuoc2 || goiBaCuoc3 || soCoDinh.isNotEmpty()
         val daTuTich = prefs.getBoolean("da_tu_tich_giao_dien", false)
         if (coBatChucNang && !daTuTich) {
             prefs.edit().putBoolean("da_tu_tich_giao_dien", true).putInt("trang_goi_cu", trangGoi).apply()
