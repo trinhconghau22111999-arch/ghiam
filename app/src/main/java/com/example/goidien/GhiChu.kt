@@ -56,6 +56,42 @@ private fun Context.tepMoi(so: String): File {
 
 fun Context.coGhiChu(so: String) = dsGhiChu(so).isNotEmpty()
 
+private fun quyenAm(): String =
+    if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+/** Nhập các bản ghi cuộc gọi của máy (Music/PhoneRecord/84<số>) vào ghi chú của số; bản chưa nhập mới được thêm. Trả về số bản mới. */
+fun Context.nhapGhiAmHeThong(so: String): Int {
+    val khoa = khoaGhiChu(so)
+    if (khoa.length < 2) return 0
+    val thuMuc = "Music/PhoneRecord/84" + khoa.substring(1) + "/%"
+    val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
+    val khoaNho = "ghi_am_da_nhap_$khoa"
+    val daNhap = prefs.getStringSet(khoaNho, emptySet())?.toMutableSet() ?: mutableSetOf()
+    var dem = 0
+    val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    val cot = arrayOf(
+        android.provider.MediaStore.Audio.Media._ID,
+        android.provider.MediaStore.Audio.Media.DISPLAY_NAME,
+    )
+    contentResolver.query(
+        uri, cot,
+        "${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?", arrayOf(thuMuc),
+        "${android.provider.MediaStore.Audio.Media.DATE_ADDED} ASC"
+    )?.use { c ->
+        while (c.moveToNext()) {
+            val id = c.getLong(0)
+            val ten = c.getString(1) ?: continue
+            if (ten in daNhap) continue
+            val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, id)) ?: continue
+            vao.use { nguon -> tepMoi(so).outputStream().use { dich -> nguon.copyTo(dich) } }
+            daNhap.add(ten)
+            dem++
+        }
+    }
+    prefs.edit().putStringSet(khoaNho, daNhap).apply()
+    return dem
+}
+
 fun Context.moGhiChu(so: String) {
     if (khoaGhiChu(so).isEmpty()) return
     startActivity(Intent(this, GhiChuActivity::class.java).putExtra("so", so))
@@ -107,6 +143,7 @@ class GhiChuActivity : Activity() {
         }
         nutLuu = nut("Lưu", NEON) { luu() }
         danhSach = cot()
+        xinQuyenAm()
         // Nhiều bản ghi thì vuốt để xem, khung không cao quá nửa màn hình
         cuon = object : ScrollView(this) {
             override fun onMeasure(rong: Int, cao: Int) {
@@ -163,11 +200,27 @@ class GhiChuActivity : Activity() {
         veDanhSach()
     }
 
+    private fun xinQuyenAm() {
+        if (checkSelfPermission(quyenAm()) == PackageManager.PERMISSION_GRANTED) nhapVaVe()
+        else requestPermissions(arrayOf(quyenAm()), 77)
+    }
+
+    /** Nhập bản ghi cuộc gọi ở nền rồi vẽ lại danh sách, bản mới nhất nằm trên. */
+    private fun nhapVaVe() {
+        Thread {
+            val n = try { nhapGhiAmHeThong(so) } catch (e: Exception) { -1 }
+            runOnUiThread {
+                if (n > 0) bao("Đã nhập $n bản ghi cuộc gọi")
+                veDanhSach()
+            }
+        }.start()
+    }
+
     private fun veDanhSach() {
         danhSach.removeAllViews()
         oDangPhat = null
-        dsGhiChu(so).forEachIndexed { i, (_, tep) ->
-            val ten = "Bản ghi ${i + 1}"
+        dsGhiChu(so).asReversed().forEach { (stt, tep) ->
+            val ten = "Bản ghi $stt"
             val chuO = chu("▶ $ten\nChạm để nghe", 17f).apply {
                 gravity = Gravity.CENTER
                 setTextColor(CHU)
@@ -221,6 +274,10 @@ class GhiChuActivity : Activity() {
 
     override fun onRequestPermissionsResult(ma: Int, quyen: Array<out String>, kq: IntArray) {
         super.onRequestPermissionsResult(ma, quyen, kq)
+        if (ma == 77) {
+            if (kq.firstOrNull() == PackageManager.PERMISSION_GRANTED) nhapVaVe()
+            return
+        }
         if (kq.firstOrNull() == PackageManager.PERMISSION_GRANTED) ghi()
         else {
             bao("Chưa có quyền Micrô nên không ghi được")
