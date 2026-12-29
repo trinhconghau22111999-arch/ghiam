@@ -362,6 +362,14 @@ class GhiChuActivity : Activity() {
                 contentDescription = "Xoá $ten"
                 setOnClickListener { hoiXoa(ten, tep) }
             }
+            // Nút chia sẻ nằm dưới nút Xoá
+            val chiaSe = android.widget.ImageButton(this).apply {
+                setImageResource(R.drawable.ic_chia_se)
+                setColorFilter(CHU)
+                background = null
+                contentDescription = "Chia sẻ $ten"
+                setOnClickListener { chiaSeBanGhi(tep) }
+            }
             // Biểu tượng loa: bấm đúp để chỉnh âm lượng chung cho mọi bản ghi
             val loa = android.widget.ImageButton(this).apply {
                 setImageResource(R.drawable.ic_loa)
@@ -381,6 +389,7 @@ class GhiChuActivity : Activity() {
                 background = khungNeon(NEON, Color.TRANSPARENT, 14)
                 addView(chuO, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
                 addView(xoa, FrameLayout.LayoutParams(dp(52), dp(40), Gravity.START or Gravity.TOP))
+                addView(chiaSe, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START or Gravity.TOP).apply { topMargin = dp(44) })
                 addView(loa, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(8) })
             }
             danhSach.addView(o, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -517,6 +526,22 @@ class GhiChuActivity : Activity() {
 
     /** Âm lượng bản ghi dùng chung cho mọi bản: 0 = mức bình thường, 100 = lớn nhất (tăng thêm 20 dB). */
     private fun amLuongDangChon(): Int = getSharedPreferences("xuong_app", Context.MODE_PRIVATE).getInt("am_luong_ghi_am", 0)
+
+    /** Chia sẻ bản ghi qua các ứng dụng (Zalo, Telegram...). */
+    private fun chiaSeBanGhi(tep: File) {
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", tep)
+            val y = Intent(Intent.ACTION_SEND).apply {
+                type = "audio/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newUri(contentResolver, "Bản ghi", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(y, "Chia sẻ bản ghi"))
+        } catch (e: Exception) {
+            bao("Không chia sẻ được bản ghi này")
+        }
+    }
 
     private fun hienAmLuong() {
         val thanh = android.widget.SeekBar(this).apply {
