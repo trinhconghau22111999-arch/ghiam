@@ -460,7 +460,7 @@ class MainActivity : Activity() {
     private fun capNhatNutViTriAo() {
         if (!::nutViTriAo.isInitialized) return
         val bat = com.vitriso.app.VitriAoService.active
-        nutViTriAo.text = if (bat) "VT Bật" else "VT Tắt"
+        nutViTriAo.text = if (bat) "ON" else "OFF"
         nutViTriAo.setTextColor(if (bat) Color.rgb(211, 47, 47) else NEON)
     }
 
