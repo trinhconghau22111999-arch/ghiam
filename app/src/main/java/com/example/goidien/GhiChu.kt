@@ -59,46 +59,66 @@ fun Context.coGhiChu(so: String) = dsGhiChu(so).isNotEmpty()
 fun quyenAm(): String =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
-/** Nhập bản ghi cuộc gọi của máy (Music/PhoneRecord/84<số>) vào ghi chú của đúng số đó, theo đúng thời gian ghi. Trả về số bản mới. */
-fun Context.nhapGhiAmHeThong(so: String): Int {
-    val khoa = khoaGhiChu(so)
-    if (khoa.length < 2) return 0
-    val thuMuc = "Music/PhoneRecord/84" + khoa.substring(1) + "/%"
-    val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
-    val khoaNho = "ghi_am_da_nhap_v2_$khoa"
-    val daNhap = prefs.getStringSet(khoaNho, emptySet())?.toMutableSet() ?: mutableSetOf()
+/** Số điện thoại trong tên hoặc đường dẫn, quy về dạng 0xxxxxxxxx (ví dụ thư mục 84965257030 → 0965257030). */
+private val mauSoGhiAm = Regex("(?<!\\d)(0\\d{9}|84\\d{9})(?!\\d)")
+
+private fun soTrong(chuoi: String): Set<String> =
+    mauSoGhiAm.findAll(chuoi).map { m ->
+        val v = m.value
+        if (v.startsWith("84")) "0" + v.substring(2) else v
+    }.toSet()
+
+/** Một bản ghi cuộc gọi của máy, thuộc số [so]. */
+data class BanGhiCuocGoi(val id: Long, val so: String, val ten: String, val thoiGian: Long)
+
+/** Quét mọi bản ghi cuộc gọi của máy (các hãng lưu ở thư mục khác nhau): file nằm trong thư mục có "call" hoặc "record" và có số trong đường dẫn hoặc tên. */
+fun Context.quetBanGhiCuocGoi(): List<BanGhiCuocGoi> {
     val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
     val cot = arrayOf(
         android.provider.MediaStore.Audio.Media._ID,
         android.provider.MediaStore.Audio.Media.DISPLAY_NAME,
         android.provider.MediaStore.Audio.Media.DATE_TAKEN,
         android.provider.MediaStore.Audio.Media.DATE_MODIFIED,
+        android.provider.MediaStore.Audio.Media.RELATIVE_PATH,
     )
-    // Lấy đủ thông tin của mọi file trong thư mục của số này trước, rồi mới chép
-    val dong = mutableListOf<Triple<Long, String, Long>>()
+    val ketQua = mutableListOf<BanGhiCuocGoi>()
     contentResolver.query(
         uri, cot,
-        "${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?", arrayOf(thuMuc),
-        null
+        "LOWER(${android.provider.MediaStore.Audio.Media.RELATIVE_PATH}) LIKE '%call%' OR LOWER(${android.provider.MediaStore.Audio.Media.RELATIVE_PATH}) LIKE '%record%'",
+        null, null
     )?.use { c ->
         while (c.moveToNext()) {
             val id = c.getLong(0)
             val ten = c.getString(1) ?: continue
             val taken = c.getLong(2)
             val modified = c.getLong(3) * 1000L
+            val duong = c.getString(4).orEmpty()
             val thoiGian = if (taken > 0L) taken else modified
             if (thoiGian <= 0L) continue
-            dong.add(Triple(id, ten, thoiGian))
+            for (so in soTrong(duong) + soTrong(ten)) {
+                ketQua.add(BanGhiCuocGoi(id, so, ten, thoiGian))
+            }
         }
     }
+    return ketQua
+}
+
+/** Nhập bản ghi cuộc gọi của đúng số này (mọi hãng) vào ghi chú, theo đúng thời gian ghi. Trả về số bản mới. */
+fun Context.nhapGhiAmHeThong(so: String): Int {
+    val khoa = khoaGhiChu(so)
+    if (khoa.length < 2) return 0
+    val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
+    val khoaNho = "ghi_am_da_nhap_v3_$khoa"
+    val daNhap = prefs.getStringSet(khoaNho, emptySet())?.toMutableSet() ?: mutableSetOf()
+    val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
     var dem = 0
-    for ((id, ten, thoiGian) in dong.sortedBy { it.third }) {
-        val khoaBan = "$ten|$thoiGian"
+    for (ban in quetBanGhiCuocGoi().filter { it.so == khoa }.sortedBy { it.thoiGian }) {
+        val khoaBan = "${ban.ten}|${ban.thoiGian}"
         if (khoaBan in daNhap) continue
-        val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, id)) ?: continue
+        val vao = contentResolver.openInputStream(android.content.ContentUris.withAppendedId(uri, ban.id)) ?: continue
         val dich = tepMoi(so)
         vao.use { nguon -> dich.outputStream().use { ra -> nguon.copyTo(ra) } }
-        dich.setLastModified(thoiGian)
+        dich.setLastModified(ban.thoiGian)
         daNhap.add(khoaBan)
         dem++
     }
@@ -116,21 +136,7 @@ fun Context.saoLuuGhiAmHeThong() {
     if (checkPermission(quyenAm(), android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED) return
     Thread {
         try {
-            val uri = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            val cacSo = mutableSetOf<String>()
-            contentResolver.query(
-                uri,
-                arrayOf(android.provider.MediaStore.Audio.Media.RELATIVE_PATH),
-                "${android.provider.MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
-                arrayOf("Music/PhoneRecord/84%"),
-                null
-            )?.use { c ->
-                while (c.moveToNext()) {
-                    val duong = c.getString(0) ?: continue
-                    val m = Regex("Music/PhoneRecord/84(\\d+)/").find(duong) ?: continue
-                    cacSo.add("0" + m.groupValues[1])
-                }
-            }
+            val cacSo = quetBanGhiCuocGoi().map { it.so }.toSet()
             for (so in cacSo) nhapGhiAmHeThong(so)
         } catch (e: Exception) {
             android.util.Log.e("GhiChu", "lỗi sao lưu ghi âm", e)
