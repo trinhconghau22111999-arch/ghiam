@@ -146,8 +146,25 @@ fun Context.banGhiChoSo(
     }
 }
 
+private val khoaNhapGhiAm = Any()
+
+/** Xoá bản sao y hệt (cùng số, cùng giờ ghi, cùng dung lượng), mỗi bản chỉ giữ lại một. */
+private fun Context.donBanSaoGhiAm() {
+    thuMucGhiChu().listFiles().orEmpty()
+        .filter { it.name.endsWith(".m4a") }
+        .groupBy { f -> Triple(f.name.substringBefore("_").removeSuffix(".m4a"), f.lastModified(), f.length()) }
+        .values
+        .forEach { nhom -> nhom.drop(1).forEach { it.delete() } }
+}
+
+/** Nhập bản ghi của số này: chạy lần lượt (không chép trùng khi nhiều nơi gọi cùng lúc), dọn bản sao trước khi nhập. */
+fun Context.nhapGhiAmHeThong(so: String): Int = synchronized(khoaNhapGhiAm) {
+    donBanSaoGhiAm()
+    nhapGhiAmHeThongChinh(so)
+}
+
 /** Nhập bản ghi cuộc gọi của đúng số này (mọi hãng) vào ghi chú, theo đúng thời gian ghi. Trả về số bản mới. */
-fun Context.nhapGhiAmHeThong(so: String): Int {
+private fun Context.nhapGhiAmHeThongChinh(so: String): Int {
     val khoa = khoaGhiChu(so)
     if (khoa.length < 2) return 0
     val prefs = getSharedPreferences("xuong_app", Context.MODE_PRIVATE)
