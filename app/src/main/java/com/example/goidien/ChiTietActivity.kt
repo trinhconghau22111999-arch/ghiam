@@ -74,7 +74,7 @@ class ChiTietActivity : Activity() {
         })
 
         the().addView(dong("Gửi tin nhắn SMS", 18f, CHU).apply {
-            setOnClickListener { nhanTin(so) }
+            setOnClickListener { nhanTin(so, tinNhanSan) }
         })
 
         val daChan = daChan()
